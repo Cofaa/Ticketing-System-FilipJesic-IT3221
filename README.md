@@ -18,8 +18,46 @@ Uloge: **User** (prijavljuje kvar), **Agent** (rešava tikete), **Admin** (dodel
 | Laravel Breeze | 2 (Blade) – autentifikacija |
 | Laravel Blueprint | 2 – generisanje koda iz `draft.yaml` |
 | Baza | SQLite (podrazumevano) ili MySQL 8 |
+| Docker (opciono) | Docker Desktop sa Docker Compose v2 |
 
-## Preuzimanje i instalacija
+## Pokretanje sa Dockerom (preporučeno za razvoj)
+
+Potreban je samo [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Windows, macOS uključujući Apple Silicon, Linux).
+PHP, Composer, Node i MySQL nije potrebno instalirati.
+
+```bash
+git clone https://github.com/Cofaa/Ticketing-System-FilipJesic-IT3221.git
+cd Ticketing-System-FilipJesic-IT3221
+docker compose up -d
+```
+
+Prvo pokretanje traje nekoliko minuta. Kontejner `app` sam instalira Composer zavisnosti, pravi `.env`,
+generiše ključ, pokreće migracije i unosi demo podatke (samo kada je baza prazna).
+Napredak se prati sa `docker compose logs -f app`.
+
+| Servis | Namena | Adresa |
+|---|---|---|
+| app | PHP 8.3, Laravel aplikacija | http://localhost:8000 |
+| vite | Node 22, Vite dev server (CSS/JS, automatsko osvežavanje) | http://localhost:5173 |
+| mysql | MySQL 8.4 baza `helpdesk` (korisnik/lozinka `helpdesk`) | localhost:3306 |
+
+Česte komande:
+
+```bash
+docker compose exec app php artisan test            # testovi
+docker compose exec app vendor/bin/pint --test      # provera stila
+docker compose exec app php artisan migrate:fresh --seed   # baza od nule
+docker compose exec app composer require <paket>    # nova zavisnost
+docker compose stop                                 # zaustavljanje
+docker compose down -v                              # brisanje kontejnera i baze
+```
+
+U Dockeru aplikacija koristi MySQL (podešeno u `compose.yaml`), a testovi uvek koriste SQLite u memoriji,
+pa ne diraju razvojnu bazu. Ako je port zauzet, može se promeniti, npr. `APP_PORT=8080 docker compose up -d`.
+
+## Pokretanje bez Dockera
+
+### Preuzimanje i instalacija
 
 ```bash
 git clone https://github.com/Cofaa/Ticketing-System-FilipJesic-IT3221.git
@@ -29,7 +67,7 @@ composer install
 npm install
 ```
 
-## Konfiguracija (.env)
+### Konfiguracija (.env)
 
 ```bash
 cp .env.example .env        # Windows: copy .env.example .env
@@ -55,7 +93,7 @@ DB_PASSWORD=
 
 i prethodno napraviti bazu `helpdesk`.
 
-## Baza i inicijalni podaci
+### Baza i inicijalni podaci
 
 ```bash
 php artisan migrate --seed
@@ -63,7 +101,7 @@ php artisan migrate --seed
 
 Za ponovno pravljenje baze od nule: `php artisan migrate:fresh --seed`.
 
-## Frontend resursi
+### Frontend resursi
 
 ```bash
 npm run build      # jednokratni build
@@ -71,7 +109,7 @@ npm run build      # jednokratni build
 npm run dev
 ```
 
-## Pokretanje i zaustavljanje
+### Pokretanje i zaustavljanje
 
 ```bash
 php artisan serve
