@@ -1,2 +1,130 @@
-# Ticketing-System-FilipJesic-IT3221
-UNI projekat za predmet Uvod u Softversko Inzinjerstvo
+# Helpdesk – prijava i praćenje kvarova
+
+Školski projekat za predmet **Uvod u softversko inženjerstvo** (Filip Ješić, IT 32/21).
+
+Veb aplikacija u kojoj korisnici prijavljuju kvarove (tikete), administrator ih dodeljuje agentima,
+a agenti ih rešavaju. Tiket prolazi kroz stanja **Otvoren → U obradi → Rešen → Zatvoren**.
+
+Uloge: **User** (prijavljuje kvar), **Agent** (rešava tikete), **Admin** (dodeljuje tikete, upravlja kategorijama i lokacijama).
+
+## Tehnologije
+
+| Alat | Verzija |
+|---|---|
+| PHP | 8.3 ili noviji (ekstenzije: pdo_sqlite ili pdo_mysql, mbstring, xml) |
+| Composer | 2.x |
+| Node.js / npm | 22.x (za Vite i Tailwind) |
+| Laravel | 13 |
+| Laravel Breeze | 2 (Blade) – autentifikacija |
+| Laravel Blueprint | 2 – generisanje koda iz `draft.yaml` |
+| Baza | SQLite (podrazumevano) ili MySQL 8 |
+
+## Preuzimanje i instalacija
+
+```bash
+git clone https://github.com/Cofaa/Ticketing-System-FilipJesic-IT3221.git
+cd Ticketing-System-FilipJesic-IT3221
+
+composer install
+npm install
+```
+
+## Konfiguracija (.env)
+
+```bash
+cp .env.example .env        # Windows: copy .env.example .env
+php artisan key:generate
+```
+
+Podrazumevano se koristi **SQLite** – potrebno je samo napraviti prazan fajl baze:
+
+```bash
+touch database/database.sqlite   # Windows: type nul > database\database.sqlite
+```
+
+Za **MySQL** u `.env` izmeniti:
+
+```
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=helpdesk
+DB_USERNAME=root
+DB_PASSWORD=
+```
+
+i prethodno napraviti bazu `helpdesk`.
+
+## Baza i inicijalni podaci
+
+```bash
+php artisan migrate --seed
+```
+
+Za ponovno pravljenje baze od nule: `php artisan migrate:fresh --seed`.
+
+## Frontend resursi
+
+```bash
+npm run build      # jednokratni build
+# ili tokom razvoja:
+npm run dev
+```
+
+## Pokretanje i zaustavljanje
+
+```bash
+php artisan serve
+```
+
+Aplikacija je dostupna na http://localhost:8000. Zaustavlja se sa `Ctrl+C` u terminalu.
+
+## Demo korisnici
+
+Lozinka za sve naloge je `password`.
+
+| Uloga | Email |
+|---|---|
+| Admin | admin@helpdesk.test |
+| Agent | agent@helpdesk.test |
+| User | user@helpdesk.test |
+
+## REST API
+
+Resurs `tickets` je dostupan na `/api/tickets` (JSON).
+
+| Metoda | Ruta | Opis |
+|---|---|---|
+| GET | /api/tickets | lista svih tiketa |
+| POST | /api/tickets | novi tiket |
+| GET | /api/tickets/{id} | jedan tiket |
+| PUT/PATCH | /api/tickets/{id} | izmena tiketa |
+| DELETE | /api/tickets/{id} | brisanje tiketa |
+
+Primer: `curl -H "Accept: application/json" http://localhost:8000/api/tickets`
+
+## Blueprint
+
+Specifikacija modela i kontrolera je u [`draft.yaml`](draft.yaml). Kod je generisan komandom:
+
+```bash
+php artisan blueprint:build
+```
+
+## Testovi
+
+```bash
+php artisan test                                   # svi testovi
+php artisan test --filter=TicketControllerTest     # jedna klasa
+php artisan test --filter=index_displays_view      # jedan test
+vendor/bin/pint --test                             # provera stila koda
+```
+
+Testovi koriste SQLite bazu u memoriji (podešeno u `phpunit.xml`), pa ne diraju lokalnu bazu.
+Pre prvog pokretanja testova potrebno je uraditi `npm run build`.
+
+## Kontinuirana integracija
+
+GitHub Actions workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) se pokreće na svaki push
+(na svim granama) i na svaki pull request. Ima dva posla: proveru stila sa `pint --test` i pokretanje testova.
+Ako bilo koji ne prođe, workflow je neuspešan.
