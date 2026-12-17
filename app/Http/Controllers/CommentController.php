@@ -15,13 +15,13 @@ class CommentController extends Controller
 
         $request->session()->flash('comment.id', $comment->id);
 
-        return redirect()->route('comments.index');
+        return redirect()->route('tickets.show', $comment->ticket_id);
     }
 
     public function destroy(Request $request, Comment $comment): RedirectResponse
     {
         $comment->delete();
 
-        return redirect()->route('comments.index');
+        return redirect()->route('tickets.show', $comment->ticket_id);
     }
 }

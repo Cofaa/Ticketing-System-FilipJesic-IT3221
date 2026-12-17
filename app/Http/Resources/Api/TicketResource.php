@@ -22,7 +22,8 @@ class TicketResource extends JsonResource
             'agent_id' => $this->agent_id,
             'category_id' => $this->category_id,
             'location_id' => $this->location_id,
-            'comments' => CommentCollection::make($this->whenLoaded('comments')),
+            'created_at' => $this->created_at,
+            'updated_at' => $this->updated_at,
         ];
     }
 }

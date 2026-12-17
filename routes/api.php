@@ -1,6 +1,7 @@
 <?php
 
+use App\Http\Controllers\Api\TicketController;
 use Illuminate\Support\Facades\Route;
 
-
-Route::apiResource('tickets', App\Http\Controllers\Api\TicketController::class);
+Route::apiResource('tickets', TicketController::class)
+    ->names('api.tickets');

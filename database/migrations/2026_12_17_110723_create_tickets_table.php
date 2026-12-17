@@ -17,8 +17,8 @@ return new class extends Migration
             $table->id();
             $table->string('title');
             $table->text('description');
-            $table->enum('priority', ["low","medium","high"])->default('medium');
-            $table->enum('status', ["open","in_progress","resolved","closed"])->default('open');
+            $table->enum('priority', ['low', 'medium', 'high'])->default('medium');
+            $table->enum('status', ['open', 'in_progress', 'resolved', 'closed'])->default('open');
             $table->foreignId('user_id')->constrained();
             $table->foreignId('agent_id')->nullable()->constrained('users');
             $table->foreignId('category_id')->constrained();

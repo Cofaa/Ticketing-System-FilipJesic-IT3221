@@ -1,6 +1,10 @@
 <?php
 
+use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\CommentController;
+use App\Http\Controllers\LocationController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\TicketController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -19,11 +23,12 @@ Route::middleware('auth')->group(function () {
 
 require __DIR__.'/auth.php';
 
+Route::middleware('auth')->group(function () {
+    Route::resource('categories', CategoryController::class);
 
-Route::resource('categories', App\Http\Controllers\CategoryController::class);
+    Route::resource('locations', LocationController::class);
 
-Route::resource('locations', App\Http\Controllers\LocationController::class);
+    Route::resource('tickets', TicketController::class);
 
-Route::resource('tickets', App\Http\Controllers\TicketController::class);
-
-Route::resource('comments', App\Http\Controllers\CommentController::class)->only('store', 'destroy');
+    Route::resource('comments', CommentController::class)->only('store', 'destroy');
+});
