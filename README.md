@@ -129,6 +129,8 @@ Lozinka za sve naloge je `password`.
 
 ## REST API
 
+> U izradi: API se generiše iz `draft.yaml` pomoću Blueprinta.
+
 Resurs `tickets` je dostupan na `/api/tickets` (JSON).
 
 | Metoda | Ruta | Opis |
@@ -143,7 +145,7 @@ Primer: `curl -H "Accept: application/json" http://localhost:8000/api/tickets`
 
 ## Blueprint
 
-Specifikacija modela i kontrolera je u [`draft.yaml`](draft.yaml). Kod je generisan komandom:
+Specifikacija modela i kontrolera je u [`draft.yaml`](draft.yaml) (u izradi). Kod se generiše komandom:
 
 ```bash
 php artisan blueprint:build
@@ -153,8 +155,8 @@ php artisan blueprint:build
 
 ```bash
 php artisan test                                   # svi testovi
-php artisan test --filter=TicketControllerTest     # jedna klasa
-php artisan test --filter=index_displays_view      # jedan test
+php artisan test --filter=ProfileTest              # jedna klasa
+php artisan test --filter=test_profile_page_is_displayed   # jedan test
 vendor/bin/pint --test                             # provera stila koda
 ```
 

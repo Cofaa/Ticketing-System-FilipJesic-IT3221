@@ -37,12 +37,5 @@ class DatabaseSeeder extends Seeder
 
         User::factory()->agent()->count(2)->create();
         User::factory()->count(5)->create();
-
-        $this->call([
-            CategorySeeder::class,
-            LocationSeeder::class,
-            TicketSeeder::class,
-            CommentSeeder::class,
-        ]);
     }
 }

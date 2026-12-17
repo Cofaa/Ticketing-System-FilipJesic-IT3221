@@ -7,7 +7,6 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -36,27 +35,6 @@ class User extends Authenticatable
     public const ROLE_AGENT = 'agent';
 
     public const ROLE_ADMIN = 'admin';
-
-    /**
-     * Tiketi koje je korisnik prijavio.
-     */
-    public function tickets(): HasMany
-    {
-        return $this->hasMany(Ticket::class);
-    }
-
-    /**
-     * Tiketi dodeljeni korisniku kao agentu.
-     */
-    public function assignedTickets(): HasMany
-    {
-        return $this->hasMany(Ticket::class, 'agent_id');
-    }
-
-    public function comments(): HasMany
-    {
-        return $this->hasMany(Comment::class);
-    }
 
     public function isAdmin(): bool
     {
