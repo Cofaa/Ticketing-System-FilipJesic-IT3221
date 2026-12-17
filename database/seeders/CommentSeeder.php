@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Comment;
+use App\Models\Ticket;
 use Illuminate\Database\Seeder;
 
 class CommentSeeder extends Seeder
@@ -12,6 +13,15 @@ class CommentSeeder extends Seeder
      */
     public function run(): void
     {
-        Comment::factory()->count(5)->create();
+        Ticket::whereNotNull('agent_id')->each(function (Ticket $ticket) {
+            Comment::factory()->create([
+                'ticket_id' => $ticket->id,
+                'user_id' => $ticket->agent_id,
+            ]);
+            Comment::factory()->create([
+                'ticket_id' => $ticket->id,
+                'user_id' => $ticket->user_id,
+            ]);
+        });
     }
 }

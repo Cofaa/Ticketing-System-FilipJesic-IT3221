@@ -12,6 +12,16 @@ class LocationSeeder extends Seeder
      */
     public function run(): void
     {
-        Location::factory()->count(5)->create();
+        $locations = [
+            ['name' => 'Učionica 101', 'building' => 'Zgrada A', 'floor' => 1],
+            ['name' => 'Računarska laboratorija 1', 'building' => 'Zgrada A', 'floor' => 2],
+            ['name' => 'Amfiteatar', 'building' => 'Zgrada B', 'floor' => 0],
+            ['name' => 'Studentska služba', 'building' => 'Zgrada B', 'floor' => 1],
+            ['name' => 'Biblioteka', 'building' => 'Zgrada C', 'floor' => 2],
+        ];
+
+        foreach ($locations as $location) {
+            Location::create($location);
+        }
     }
 }

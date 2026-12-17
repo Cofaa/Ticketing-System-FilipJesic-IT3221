@@ -12,6 +12,16 @@ class CategorySeeder extends Seeder
      */
     public function run(): void
     {
-        Category::factory()->count(5)->create();
+        $categories = [
+            ['name' => 'Računar', 'description' => 'Desktop računari, monitori, tastature i miševi.'],
+            ['name' => 'Štampač', 'description' => 'Štampači, skeneri i fotokopir aparati.'],
+            ['name' => 'Mreža', 'description' => 'Internet, Wi-Fi i mrežne utičnice.'],
+            ['name' => 'Projektor', 'description' => 'Projektori, platna i kablovi za prezentacije.'],
+            ['name' => 'Softver', 'description' => 'Instalacija i problemi sa programima i nalozima.'],
+        ];
+
+        foreach ($categories as $category) {
+            Category::create($category);
+        }
     }
 }
