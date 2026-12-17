@@ -1,0 +1,58 @@
+created:
+    - app/Http/Controllers/CategoryController.php
+    - app/Http/Controllers/LocationController.php
+    - app/Http/Controllers/TicketController.php
+    - app/Http/Controllers/CommentController.php
+    - app/Http/Controllers/Api/TicketController.php
+    - database/factories/CategoryFactory.php
+    - database/factories/LocationFactory.php
+    - database/factories/TicketFactory.php
+    - database/factories/CommentFactory.php
+    - database/migrations/2026_12_17_110721_create_categories_table.php
+    - database/migrations/2026_12_17_110722_create_locations_table.php
+    - database/migrations/2026_12_17_110723_create_tickets_table.php
+    - database/migrations/2026_12_17_110724_create_comments_table.php
+    - app/Models/Category.php
+    - app/Models/Location.php
+    - app/Models/Ticket.php
+    - app/Models/Comment.php
+    - database/seeders/CategorySeeder.php
+    - database/seeders/LocationSeeder.php
+    - database/seeders/TicketSeeder.php
+    - database/seeders/CommentSeeder.php
+    - tests/Feature/Http/Controllers/CategoryControllerTest.php
+    - tests/Feature/Http/Controllers/LocationControllerTest.php
+    - tests/Feature/Http/Controllers/TicketControllerTest.php
+    - tests/Feature/Http/Controllers/CommentControllerTest.php
+    - tests/Feature/Http/Controllers/Api/TicketControllerTest.php
+    - app/Http/Requests/CategoryStoreRequest.php
+    - app/Http/Requests/CategoryUpdateRequest.php
+    - app/Http/Requests/LocationStoreRequest.php
+    - app/Http/Requests/LocationUpdateRequest.php
+    - app/Http/Requests/TicketStoreRequest.php
+    - app/Http/Requests/TicketUpdateRequest.php
+    - app/Http/Requests/CommentStoreRequest.php
+    - app/Http/Requests/Api/TicketStoreRequest.php
+    - app/Http/Requests/Api/TicketUpdateRequest.php
+    - app/Http/Resources/Api/TicketCollection.php
+    - app/Http/Resources/Api/TicketResource.php
+    - resources/views/category/index.blade.php
+    - resources/views/category/create.blade.php
+    - resources/views/category/show.blade.php
+    - resources/views/category/edit.blade.php
+    - resources/views/location/index.blade.php
+    - resources/views/location/create.blade.php
+    - resources/views/location/show.blade.php
+    - resources/views/location/edit.blade.php
+    - resources/views/ticket/index.blade.php
+    - resources/views/ticket/create.blade.php
+    - resources/views/ticket/show.blade.php
+    - resources/views/ticket/edit.blade.php
+updated:
+    - routes/api.php
+    - routes/web.php
+models:
+    Category: { name: 'string:100 unique', description: 'text nullable', relationships: { hasMany: Ticket } }
+    Location: { name: 'string:100', building: 'string:100', floor: 'smallInteger nullable', relationships: { hasMany: Ticket } }
+    Ticket: { title: string, description: text, priority: 'enum:low,medium,high default:medium', status: 'enum:open,in_progress,resolved,closed default:open', user_id: 'id foreign:users', agent_id: 'id:user foreign:users nullable', category_id: 'id foreign', location_id: 'id foreign', relationships: { hasMany: Comment } }
+    Comment: { body: text, ticket_id: 'id foreign', user_id: 'id foreign' }
