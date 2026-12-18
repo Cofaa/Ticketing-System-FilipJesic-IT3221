@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Api;
 
+use App\Models\Ticket;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class TicketUpdateRequest extends FormRequest
 {
@@ -16,18 +18,20 @@ class TicketUpdateRequest extends FormRequest
 
     /**
      * Get the validation rules that apply to the request.
+     *
+     * Bez user_id, status i agent_id: status se menja samo kroz akcije
+     * (assign, claim, resolve, close, reopen), koje proveravaju i dijagram stanja.
+     * "sometimes" dozvoljava PATCH sa samo nekim poljima; ako je polje poslato,
+     * mora biti ispravno.
      */
     public function rules(): array
     {
         return [
-            'title' => ['required', 'string'],
-            'description' => ['required', 'string'],
-            'priority' => ['required', 'in:low,medium,high'],
-            'status' => ['required', 'in:open,in_progress,resolved,closed'],
-            'user_id' => ['required', 'integer', 'exists:users,id'],
-            'agent_id' => ['nullable', 'integer', 'exists:users,id'],
-            'category_id' => ['required', 'integer', 'exists:categories,id'],
-            'location_id' => ['required', 'integer', 'exists:locations,id'],
+            'title' => ['sometimes', 'required', 'string', 'max:255'],
+            'description' => ['sometimes', 'required', 'string'],
+            'priority' => ['sometimes', 'required', Rule::in(array_keys(Ticket::PRIORITIES))],
+            'category_id' => ['sometimes', 'required', 'integer', 'exists:categories,id'],
+            'location_id' => ['sometimes', 'required', 'integer', 'exists:locations,id'],
         ];
     }
 }
