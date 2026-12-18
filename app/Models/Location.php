@@ -41,18 +41,23 @@ class Location extends Model
     }
 
     /**
+     * Sprat za prikaz: "prizemlje", "2. sprat", "podrum (-1)" ili "—".
+     */
+    protected function floorLabel(): Attribute
+    {
+        return Attribute::get(fn () => match (true) {
+            $this->floor === null => '—',
+            $this->floor === 0 => 'prizemlje',
+            $this->floor < 0 => 'podrum ('.$this->floor.')',
+            default => $this->floor.'. sprat',
+        });
+    }
+
+    /**
      * Opis lokacije za prikaz, npr. "Amfiteatar, prizemlje".
      */
     protected function label(): Attribute
     {
-        return Attribute::get(function () {
-            $floor = match (true) {
-                $this->floor === null => $this->building,
-                $this->floor === 0 => 'prizemlje',
-                default => $this->floor.'. sprat',
-            };
-
-            return $this->name.', '.$floor;
-        });
+        return Attribute::get(fn () => $this->name.', '.($this->floor === null ? $this->building : $this->floor_label));
     }
 }

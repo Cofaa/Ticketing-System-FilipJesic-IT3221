@@ -6,6 +6,7 @@ use App\Http\Controllers\LocationController;
 use App\Http\Requests\LocationStoreRequest;
 use App\Http\Requests\LocationUpdateRequest;
 use App\Models\Location;
+use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\WithFaker;
@@ -37,7 +38,8 @@ final class LocationControllerTest extends TestCase
 
         $response->assertOk();
         $response->assertViewIs('location.index');
-        $response->assertViewHas('locations', $locations);
+        // Lista je sortirana po nazivu, pa se porede id-jevi bez obzira na redosled.
+        $response->assertViewHas('locations', fn ($viewLocations) => $viewLocations->pluck('id')->sort()->values()->all() === $locations->pluck('id')->sort()->values()->all());
     }
 
     #[Test]
@@ -146,5 +148,33 @@ final class LocationControllerTest extends TestCase
         $response->assertRedirect(route('locations.index'));
 
         $this->assertModelMissing($location);
+    }
+
+    // ---- UC4: upravljanje lokacijama (admin) ----
+
+    #[Test]
+    public function admin_cannot_delete_location_that_has_tickets(): void
+    {
+        $location = Location::factory()->create();
+        Ticket::factory()->create(['location_id' => $location->id]);
+
+        $response = $this->delete(route('locations.destroy', $location));
+
+        $response->assertRedirect(route('locations.index'));
+        $response->assertSessionHas('error', 'Ne može se obrisati – postoje tiketi na ovoj lokaciji.');
+        $this->assertModelExists($location);
+    }
+
+    #[Test]
+    public function floor_is_optional_but_must_be_integer(): void
+    {
+        $this->post(route('locations.store'), ['name' => 'Laboratorija', 'building' => 'Zgrada C'])
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('locations', ['name' => 'Laboratorija', 'floor' => null]);
+
+        $this->post(route('locations.store'), ['name' => 'Sala', 'building' => 'Zgrada C', 'floor' => '2.5'])
+            ->assertSessionHasErrors('floor');
+        $this->post(route('locations.store'), ['name' => '', 'building' => ''])
+            ->assertSessionHasErrors(['name', 'building']);
     }
 }

@@ -19,6 +19,15 @@
                     <x-nav-link :href="route('tickets.create')" :active="request()->routeIs('tickets.create')">
                         Prijavi kvar
                     </x-nav-link>
+                    {{-- Šifarnici: samo admin (Gate 'admin' iz AppServiceProvider) --}}
+                    @can('admin')
+                        <x-nav-link :href="route('categories.index')" :active="request()->routeIs('categories.*')">
+                            Kategorije
+                        </x-nav-link>
+                        <x-nav-link :href="route('locations.index')" :active="request()->routeIs('locations.*')">
+                            Lokacije
+                        </x-nav-link>
+                    @endcan
                 </div>
             </div>
 
@@ -72,6 +81,14 @@
             <x-responsive-nav-link :href="route('tickets.create')" :active="request()->routeIs('tickets.create')">
                 Prijavi kvar
             </x-responsive-nav-link>
+            @can('admin')
+                <x-responsive-nav-link :href="route('categories.index')" :active="request()->routeIs('categories.*')">
+                    Kategorije
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('locations.index')" :active="request()->routeIs('locations.*')">
+                    Lokacije
+                </x-responsive-nav-link>
+            @endcan
         </div>
 
         <!-- Responsive Settings Options -->

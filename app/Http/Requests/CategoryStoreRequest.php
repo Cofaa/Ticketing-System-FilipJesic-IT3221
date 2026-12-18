@@ -21,7 +21,18 @@ class CategoryStoreRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:100', 'unique:categories,name'],
-            'description' => ['nullable', 'string'],
+            'description' => ['nullable', 'string', 'max:1000'],
+        ];
+    }
+
+    /**
+     * Nazivi polja u porukama o greškama.
+     */
+    public function attributes(): array
+    {
+        return [
+            'name' => 'naziv',
+            'description' => 'opis',
         ];
     }
 }

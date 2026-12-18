@@ -13,7 +13,8 @@ class LocationController extends Controller
 {
     public function index(Request $request): View
     {
-        $locations = Location::all();
+        // withCount dodaje tickets_count bez učitavanja samih tiketa (jedan COUNT upit).
+        $locations = Location::withCount('tickets')->orderBy('name')->get();
 
         return view('location.index', [
             'locations' => $locations,
@@ -31,11 +32,13 @@ class LocationController extends Controller
 
         $request->session()->flash('location.id', $location->id);
 
-        return redirect()->route('locations.index');
+        return redirect()->route('locations.index')->with('success', "Lokacija „{$location->name}” je dodata.");
     }
 
     public function show(Request $request, Location $location): View
     {
+        $location->loadCount('tickets')->load(['tickets' => fn ($query) => $query->latest()->latest('id')->limit(10)]);
+
         return view('location.show', [
             'location' => $location,
         ]);
@@ -54,13 +57,20 @@ class LocationController extends Controller
 
         $request->session()->flash('location.id', $location->id);
 
-        return redirect()->route('locations.index');
+        return redirect()->route('locations.index')->with('success', "Lokacija „{$location->name}” je izmenjena.");
     }
 
     public function destroy(Request $request, Location $location): RedirectResponse
     {
+        // Tiketi pokazuju na ovaj zapis (strani ključ); brisanje bi ih ostavilo bez lokacije.
+        if ($location->tickets()->exists()) {
+            return redirect()
+                ->route('locations.index')
+                ->with('error', 'Ne može se obrisati – postoje tiketi na ovoj lokaciji.');
+        }
+
         $location->delete();
 
-        return redirect()->route('locations.index');
+        return redirect()->route('locations.index')->with('success', "Lokacija „{$location->name}” je obrisana.");
     }
 }
