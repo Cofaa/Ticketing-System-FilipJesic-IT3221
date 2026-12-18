@@ -14,7 +14,7 @@
                 <!-- Navigation Links -->
                 <div class="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex">
                     <x-nav-link :href="route('tickets.index')" :active="request()->routeIs('tickets.index', 'tickets.show')">
-                        {{ Auth::user()->isAdmin() || Auth::user()->isAgent() ? 'Svi tiketi' : 'Moji tiketi' }}
+                        {{ Auth::user()->isAdmin() || Auth::user()->isAgent() ? 'Tiketi' : 'Moji tiketi' }}
                     </x-nav-link>
                     <x-nav-link :href="route('tickets.create')" :active="request()->routeIs('tickets.create')">
                         Prijavi kvar
@@ -79,7 +79,7 @@
     <div :class="{'block': open, 'hidden': ! open}" class="hidden sm:hidden">
         <div class="pt-2 pb-3 space-y-1">
             <x-responsive-nav-link :href="route('tickets.index')" :active="request()->routeIs('tickets.index', 'tickets.show')">
-                {{ Auth::user()->isAdmin() || Auth::user()->isAgent() ? 'Svi tiketi' : 'Moji tiketi' }}
+                {{ Auth::user()->isAdmin() || Auth::user()->isAgent() ? 'Tiketi' : 'Moji tiketi' }}
             </x-responsive-nav-link>
             <x-responsive-nav-link :href="route('tickets.create')" :active="request()->routeIs('tickets.create')">
                 Prijavi kvar

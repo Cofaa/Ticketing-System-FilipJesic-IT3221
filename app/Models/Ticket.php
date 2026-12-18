@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -25,14 +26,22 @@ class Ticket extends Model
     /**
      * Dozvoljeni prelazi statusa (dijagram stanja tiketa):
      * open -> in_progress -> resolved -> closed, uz resolved -> in_progress
-     * kada vlasnik javi da problem nije rešen. Zatvoren tiket je konačan.
+     * kada vlasnik javi da problem nije rešen i in_progress -> open kada agent
+     * vrati tiket u nedodeljene (ne može da ga reši). Zatvoren tiket je konačan.
      */
     public const TRANSITIONS = [
         'open' => ['in_progress'],
-        'in_progress' => ['resolved'],
+        'in_progress' => ['resolved', 'open'],
         'resolved' => ['closed', 'in_progress'],
         'closed' => [],
     ];
+
+    /**
+     * Statusi aktivnih (nezavršenih) i arhiviranih tiketa.
+     */
+    public const ACTIVE_STATUSES = ['open', 'in_progress'];
+
+    public const ARCHIVED_STATUSES = ['resolved', 'closed'];
 
     public const PRIORITIES = [
         'low' => 'Nizak',
@@ -122,5 +131,66 @@ class Ticket extends Model
     public function canTransitionTo(string $status): bool
     {
         return in_array($status, self::TRANSITIONS[$this->status] ?? [], true);
+    }
+
+    // ---------------------------------------------------------------------
+    // Lokalni scope-ovi
+    //
+    // Scope je imenovan, višekratno upotrebljiv deo upita. Metoda scopeActive()
+    // se poziva kao Ticket::active() ili $query->active(): Laravel izostavlja
+    // prefiks "scope" i sam prosleđuje upit ($query) kao prvi argument; ostali
+    // argumenti su oni koje prosledimo pri pozivu, npr. ->assignedTo($agent).
+    // Scope-ovi se mogu nizati: Ticket::visibleTo($user)->archived()->get().
+    // ---------------------------------------------------------------------
+
+    /**
+     * Aktivni tiketi: otvoreni i u obradi.
+     */
+    public function scopeActive(Builder $query): void
+    {
+        $query->whereIn('status', self::ACTIVE_STATUSES);
+    }
+
+    /**
+     * Arhivirani tiketi: rešeni i zatvoreni.
+     */
+    public function scopeArchived(Builder $query): void
+    {
+        $query->whereIn('status', self::ARCHIVED_STATUSES);
+    }
+
+    /**
+     * Tiketi koje agent može da preuzme: otvoreni i bez agenta.
+     */
+    public function scopeUnassigned(Builder $query): void
+    {
+        $query->whereNull('agent_id')->where('status', 'open');
+    }
+
+    /**
+     * Tiketi dodeljeni datom agentu.
+     */
+    public function scopeAssignedTo(Builder $query, User $agent): void
+    {
+        $query->where('agent_id', $agent->id);
+    }
+
+    /**
+     * Tiketi koje je prijavio dati korisnik.
+     */
+    public function scopeReportedBy(Builder $query, User $user): void
+    {
+        $query->where('user_id', $user->id);
+    }
+
+    /**
+     * Tiketi koje korisnik sme da vidi: korisnik samo svoje, agent i admin sve.
+     * Isto pravilo kao TicketPolicy::view, ali kao upit nad listom.
+     */
+    public function scopeVisibleTo(Builder $query, User $user): void
+    {
+        if (! $user->isAdmin() && ! $user->isAgent()) {
+            $query->reportedBy($user);
+        }
     }
 }

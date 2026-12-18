@@ -50,7 +50,8 @@ final class TicketControllerTest extends TestCase
     #[Test]
     public function index_displays_view(): void
     {
-        $tickets = Ticket::factory()->count(3)->for($this->user)->create();
+        // Eksplicitan status: fabrika bira nasumičan, a zatvoreni idu u Arhivu.
+        $tickets = Ticket::factory()->count(3)->for($this->user)->create(['status' => 'open']);
 
         $response = $this->get(route('tickets.index'));
 
@@ -62,26 +63,14 @@ final class TicketControllerTest extends TestCase
     #[Test]
     public function index_shows_only_own_tickets_to_user(): void
     {
-        $own = Ticket::factory()->for($this->user)->create();
-        $foreign = Ticket::factory()->create();
+        $own = Ticket::factory()->for($this->user)->create(['status' => 'open']);
+        $foreign = Ticket::factory()->create(['status' => 'open']);
 
         $response = $this->get(route('tickets.index'));
 
         $response->assertOk();
         $response->assertSee($own->title);
         $response->assertDontSee($foreign->title);
-    }
-
-    #[Test]
-    public function index_shows_all_tickets_to_agent(): void
-    {
-        $tickets = Ticket::factory()->count(2)->create();
-
-        $response = $this->actingAs(User::factory()->agent()->create())->get(route('tickets.index'));
-
-        $response->assertOk();
-        $response->assertViewHas('tickets', fn ($viewTickets) => $viewTickets->count() === 2);
-        $response->assertSee($tickets[0]->title);
     }
 
     #[Test]
@@ -434,18 +423,6 @@ final class TicketControllerTest extends TestCase
     }
 
     #[Test]
-    public function unassigned_filter_shows_only_tickets_without_agent_to_agent(): void
-    {
-        $agent = User::factory()->agent()->create();
-        $unassigned = Ticket::factory()->create(['status' => 'open', 'agent_id' => null]);
-        Ticket::factory()->create(['status' => 'in_progress', 'agent_id' => $agent->id]);
-
-        $this->actingAs($agent)
-            ->get(route('tickets.index', ['assignment' => 'unassigned']))
-            ->assertViewHas('tickets', fn ($tickets) => $tickets->pluck('id')->all() === [$unassigned->id]);
-    }
-
-    #[Test]
     public function show_displays_claim_and_assign_buttons_by_role(): void
     {
         $ticket = Ticket::factory()->for($this->user)->create(['status' => 'open', 'agent_id' => null]);
@@ -575,5 +552,280 @@ final class TicketControllerTest extends TestCase
         $this->actingAs($agent)->get(route('tickets.show', $resolved))
             ->assertDontSee('Potvrdi rešenje')
             ->assertDontSee('Nije rešeno – vrati u obradu');
+    }
+
+    // ---- Kartice liste (?view=) ----
+
+    /**
+     * Id-jevi tiketa koje lista prikazuje, sortirani (redosled nije bitan).
+     */
+    private function listedIds($response): array
+    {
+        return $response->viewData('tickets')->pluck('id')->sort()->values()->all();
+    }
+
+    /**
+     * Po jedan tiket u svakom statusu; $agent je dodeljen svima osim otvorenom.
+     *
+     * @return array<string, Ticket>
+     */
+    private function ticketInEachStatus(?User $agent = null, ?User $reporter = null): array
+    {
+        $agent ??= User::factory()->agent()->create();
+        $reporter ??= User::factory()->create();
+
+        return [
+            'open' => Ticket::factory()->for($reporter)->create(['status' => 'open', 'agent_id' => null]),
+            'in_progress' => Ticket::factory()->for($reporter)->create(['status' => 'in_progress', 'agent_id' => $agent->id]),
+            'resolved' => Ticket::factory()->for($reporter)->create(['status' => 'resolved', 'agent_id' => $agent->id]),
+            'closed' => Ticket::factory()->for($reporter)->create(['status' => 'closed', 'agent_id' => $agent->id]),
+        ];
+    }
+
+    #[Test]
+    public function admin_by_default_sees_active_tickets_without_closed(): void
+    {
+        $t = $this->ticketInEachStatus();
+
+        $response = $this->actingAs(User::factory()->admin()->create())->get(route('tickets.index'));
+
+        $response->assertOk();
+        $response->assertViewHas('view', 'active');
+        $this->assertSame([$t['open']->id, $t['in_progress']->id], $this->listedIds($response));
+        $response->assertDontSee($t['closed']->title);
+    }
+
+    #[Test]
+    public function admin_archive_shows_resolved_and_closed(): void
+    {
+        $t = $this->ticketInEachStatus();
+
+        $response = $this->actingAs(User::factory()->admin()->create())->get(route('tickets.index', ['view' => 'archive']));
+
+        $this->assertSame([$t['resolved']->id, $t['closed']->id], $this->listedIds($response));
+    }
+
+    #[Test]
+    public function admin_tabs_show_ticket_counts(): void
+    {
+        $this->ticketInEachStatus();
+        Ticket::factory()->create(['status' => 'open', 'agent_id' => null]);
+
+        $response = $this->actingAs(User::factory()->admin()->create())->get(route('tickets.index'));
+
+        $response->assertViewHas('tabCounts', fn ($counts) => $counts->all() === ['active' => 3, 'unassigned' => 2, 'archive' => 2]);
+    }
+
+    #[Test]
+    public function agent_by_default_sees_only_own_tickets_in_progress(): void
+    {
+        $agent = User::factory()->agent()->create();
+        $mine = $this->ticketInEachStatus($agent);
+        $othersInProgress = Ticket::factory()->create(['status' => 'in_progress', 'agent_id' => User::factory()->agent()->create()->id]);
+
+        $response = $this->actingAs($agent)->get(route('tickets.index'));
+
+        $response->assertViewHas('view', 'mine');
+        $this->assertSame([$mine['in_progress']->id], $this->listedIds($response));
+        $response->assertDontSee($othersInProgress->title);
+    }
+
+    #[Test]
+    public function agent_unassigned_tab_shows_only_open_tickets_without_agent(): void
+    {
+        $agent = User::factory()->agent()->create();
+        $t = $this->ticketInEachStatus($agent);
+        // Otvoren, ali već ima agenta (admin ga je dodelio): nije za preuzimanje.
+        Ticket::factory()->create(['status' => 'open', 'agent_id' => $agent->id]);
+        // Bez agenta, ali nije otvoren: takođe se ne prikazuje.
+        Ticket::factory()->create(['status' => 'closed', 'agent_id' => null]);
+
+        $response = $this->actingAs($agent)->get(route('tickets.index', ['view' => 'unassigned']));
+
+        $this->assertSame([$t['open']->id], $this->listedIds($response));
+    }
+
+    #[Test]
+    public function agent_archive_shows_only_tickets_they_resolved(): void
+    {
+        $agent = User::factory()->agent()->create();
+        $mine = $this->ticketInEachStatus($agent);
+        $this->ticketInEachStatus();
+
+        $response = $this->actingAs($agent)->get(route('tickets.index', ['view' => 'archive']));
+
+        $this->assertSame([$mine['resolved']->id, $mine['closed']->id], $this->listedIds($response));
+    }
+
+    #[Test]
+    public function user_sees_own_resolved_ticket_on_default_tab_with_confirmation_label(): void
+    {
+        $t = $this->ticketInEachStatus(reporter: $this->user);
+        $this->ticketInEachStatus();
+
+        $response = $this->get(route('tickets.index'));
+
+        $response->assertViewHas('view', 'mine');
+        $this->assertSame([$t['open']->id, $t['in_progress']->id, $t['resolved']->id], $this->listedIds($response));
+        $response->assertSee('Čeka vašu potvrdu');
+    }
+
+    #[Test]
+    public function user_archive_shows_only_own_closed_tickets(): void
+    {
+        $t = $this->ticketInEachStatus(reporter: $this->user);
+        $this->ticketInEachStatus();
+
+        $response = $this->get(route('tickets.index', ['view' => 'archive']));
+
+        $this->assertSame([$t['closed']->id], $this->listedIds($response));
+        $response->assertDontSee('Čeka vašu potvrdu');
+    }
+
+    #[Test]
+    public function user_cannot_open_unassigned_tab_and_gets_default(): void
+    {
+        $own = Ticket::factory()->for($this->user)->create(['status' => 'open', 'agent_id' => null]);
+        $foreign = Ticket::factory()->create(['status' => 'open', 'agent_id' => null]);
+
+        $response = $this->get(route('tickets.index', ['view' => 'unassigned']));
+
+        $response->assertOk();
+        $response->assertViewHas('view', 'mine');
+        $this->assertSame([$own->id], $this->listedIds($response));
+        $response->assertDontSee($foreign->title);
+        $response->assertDontSee('Nedodeljeni');
+    }
+
+    #[Test]
+    public function unknown_tab_falls_back_to_default(): void
+    {
+        $this->actingAs(User::factory()->admin()->create())
+            ->get(route('tickets.index', ['view' => 'nepostojeca']))
+            ->assertOk()
+            ->assertViewHas('view', 'active');
+
+        $this->get(route('tickets.index', ['view' => ['niz']]))
+            ->assertOk()
+            ->assertViewHas('view', 'active');
+    }
+
+    #[Test]
+    public function filters_work_inside_selected_tab(): void
+    {
+        $t = $this->ticketInEachStatus();
+        $t['closed']->update(['title' => 'Zatvoren projektor', 'priority' => 'high']);
+        Ticket::factory()->create(['status' => 'resolved', 'title' => 'Rešen projektor', 'priority' => 'low']);
+        Ticket::factory()->create(['status' => 'open', 'title' => 'Otvoren projektor', 'priority' => 'high']);
+        $this->actingAs(User::factory()->admin()->create());
+
+        // Pretraga ne "curi" van kartice: otvoren projektor nije u Arhivi.
+        $this->assertCount(2, $this->get(route('tickets.index', ['view' => 'archive', 'q' => 'projektor']))->viewData('tickets'));
+
+        $response = $this->get(route('tickets.index', ['view' => 'archive', 'q' => 'projektor', 'priority' => 'high']));
+        $this->assertSame([$t['closed']->id], $this->listedIds($response));
+
+        $response = $this->get(route('tickets.index', ['view' => 'archive', 'status' => 'closed']));
+        $this->assertSame([$t['closed']->id], $this->listedIds($response));
+
+        // Status koji ne pripada kartici se ignoriše (ne prazni listu niti izlazi iz kartice).
+        $response = $this->get(route('tickets.index', ['view' => 'archive', 'status' => 'open']));
+        $response->assertViewHas('filters', fn ($filters) => $filters['status'] === null);
+        $this->assertCount(3, $response->viewData('tickets'));
+    }
+
+    #[Test]
+    public function menu_label_depends_on_role(): void
+    {
+        // Tekst linka u meniju (bez okolnih razmaka iz Blade šablona).
+        $menuLink = fn ($response) => preg_match('#href="'.preg_quote(route('tickets.index'), '#').'"[^>]*>\s*([^<\s][^<]*?)\s*<#', $response->getContent(), $m) ? $m[1] : null;
+
+        $this->assertSame('Moji tiketi', $menuLink($this->get(route('profile.edit'))));
+        $this->assertSame('Tiketi', $menuLink($this->actingAs(User::factory()->agent()->create())->get(route('profile.edit'))));
+        $this->assertSame('Tiketi', $menuLink($this->actingAs(User::factory()->admin()->create())->get(route('profile.edit'))));
+    }
+
+    // ---- Vraćanje tiketa u "Nedodeljeni" ----
+
+    #[Test]
+    public function assigned_agent_releases_ticket_and_another_agent_claims_it(): void
+    {
+        $agent = User::factory()->agent()->create();
+        $otherAgent = User::factory()->agent()->create();
+        $ticket = Ticket::factory()->create(['status' => 'in_progress', 'agent_id' => $agent->id]);
+
+        $this->actingAs($agent)
+            ->patch(route('tickets.release', $ticket), ['reason' => 'Potreban je rezervni deo koji nemamo.'])
+            ->assertRedirect(route('tickets.index', ['view' => 'unassigned']))
+            ->assertSessionHas('success');
+
+        $ticket->refresh();
+        $this->assertSame('open', $ticket->status);
+        $this->assertNull($ticket->agent_id);
+        $this->assertDatabaseHas('comments', [
+            'ticket_id' => $ticket->id,
+            'user_id' => $agent->id,
+            'body' => 'Tiket je vraćen među nedodeljene. Razlog: Potreban je rezervni deo koji nemamo.',
+        ]);
+
+        // Nestaje sa agentove kartice "Moji tiketi", a pojavljuje se drugom agentu u "Nedodeljenim".
+        $this->assertSame([], $this->listedIds($this->actingAs($agent)->get(route('tickets.index'))));
+        $this->assertSame([$ticket->id], $this->listedIds($this->actingAs($otherAgent)->get(route('tickets.index', ['view' => 'unassigned']))));
+
+        $this->actingAs($otherAgent)->patch(route('tickets.claim', $ticket))->assertSessionHas('success');
+        $this->assertSame($otherAgent->id, $ticket->fresh()->agent_id);
+        $this->assertSame('in_progress', $ticket->fresh()->status);
+    }
+
+    #[Test]
+    public function release_requires_reason(): void
+    {
+        $agent = User::factory()->agent()->create();
+        $ticket = Ticket::factory()->create(['status' => 'in_progress', 'agent_id' => $agent->id]);
+
+        $this->actingAs($agent)
+            ->patch(route('tickets.release', $ticket), ['reason' => ''])
+            ->assertSessionHasErrors('reason');
+
+        $this->assertSame($agent->id, $ticket->fresh()->agent_id);
+        $this->assertDatabaseCount('comments', 0);
+    }
+
+    #[Test]
+    public function other_agent_and_owner_cannot_release_ticket(): void
+    {
+        $agent = User::factory()->agent()->create();
+        $ticket = Ticket::factory()->for($this->user)->create(['status' => 'in_progress', 'agent_id' => $agent->id]);
+        $payload = ['reason' => 'Pokušaj tuđeg vraćanja.'];
+
+        $this->actingAs(User::factory()->agent()->create())->patch(route('tickets.release', $ticket), $payload)->assertForbidden();
+        $this->actingAs($this->user)->patch(route('tickets.release', $ticket), $payload)->assertForbidden();
+
+        $this->assertSame($agent->id, $ticket->fresh()->agent_id);
+        $this->assertSame('in_progress', $ticket->fresh()->status);
+    }
+
+    #[Test]
+    public function resolved_ticket_cannot_be_released(): void
+    {
+        $agent = User::factory()->agent()->create();
+        $ticket = Ticket::factory()->create(['status' => 'resolved', 'agent_id' => $agent->id]);
+
+        $this->actingAs($agent)
+            ->patch(route('tickets.release', $ticket), ['reason' => 'Ipak ne mogu.'])
+            ->assertForbidden();
+
+        $this->assertSame('resolved', $ticket->fresh()->status);
+    }
+
+    #[Test]
+    public function release_button_is_shown_only_to_assigned_agent(): void
+    {
+        $agent = User::factory()->agent()->create();
+        $ticket = Ticket::factory()->for($this->user)->create(['status' => 'in_progress', 'agent_id' => $agent->id]);
+
+        $this->actingAs($agent)->get(route('tickets.show', $ticket))->assertSee('Vrati u Nedodeljene');
+        $this->actingAs(User::factory()->agent()->create())->get(route('tickets.show', $ticket))->assertDontSee('Vrati u Nedodeljene');
+        $this->actingAs($this->user)->get(route('tickets.show', $ticket))->assertDontSee('Vrati u Nedodeljene');
     }
 }

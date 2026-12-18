@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\Location;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Support\TicketTabs;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,23 +23,24 @@ class TicketController extends Controller
     public function index(Request $request): View
     {
         $user = $request->user();
-        $seesAll = $user->isAdmin() || $user->isAgent();
 
-        // Korisnik vidi samo svoje tikete, agent i admin sve.
-        $visible = Ticket::query()->when(! $seesAll, fn ($query) => $query->where('user_id', $user->id));
+        $tabs = TicketTabs::for($user);
+        $view = TicketTabs::resolve($tabs, $request->query('view'));
+        $tab = $tabs[$view];
 
-        $counts = (clone $visible)
-            ->selectRaw('status, count(*) as total')
-            ->groupBy('status')
-            ->pluck('total', 'status');
+        // Broj tiketa na svakoj kartici (bedž), bez pretrage i filtera.
+        $tabCounts = collect($tabs)->map(
+            fn (array $definition) => Ticket::visibleTo($user)->where($definition['scope'])->count()
+        );
 
         $search = trim((string) $request->query('q', ''));
-        $status = $request->query('status');
-        $priority = $request->query('priority');
-        // "Nedodeljeni" (bez agenta) ima smisla samo za agenta i admina.
-        $unassigned = $seesAll && $request->query('assignment') === 'unassigned';
+        // Filter statusa važi samo za statuse koji postoje na izabranoj kartici.
+        $status = in_array($request->query('status'), $tab['statuses'], true) ? $request->query('status') : null;
+        $priority = array_key_exists((string) $request->query('priority'), Ticket::PRIORITIES) ? $request->query('priority') : null;
 
-        $tickets = (clone $visible)
+        $tickets = Ticket::visibleTo($user)
+            // where(closure) stavlja uslove kartice u zagrade, pa se ne mešaju sa pretragom.
+            ->where($tab['scope'])
             ->with('category')
             ->when($search !== '', function ($query) use ($search) {
                 // "HD-012" ili "12" traži po broju, ostalo po naslovu.
@@ -52,23 +54,21 @@ class TicketController extends Controller
                     }
                 });
             })
-            ->when(array_key_exists((string) $status, Ticket::STATUSES), fn ($query) => $query->where('status', $status))
-            ->when(array_key_exists((string) $priority, Ticket::PRIORITIES), fn ($query) => $query->where('priority', $priority))
-            ->when($unassigned, fn ($query) => $query->whereNull('agent_id'))
+            ->when($status, fn ($query) => $query->where('status', $status))
+            ->when($priority, fn ($query) => $query->where('priority', $priority))
             ->latest()
             ->latest('id')
             ->get();
 
         return view('ticket.index', [
             'tickets' => $tickets,
-            'counts' => $counts,
-            'total' => $counts->sum(),
-            'seesAll' => $seesAll,
+            'tabs' => $tabs,
+            'tabCounts' => $tabCounts,
+            'view' => $view,
             'filters' => [
                 'q' => $search,
                 'status' => $status,
                 'priority' => $priority,
-                'assignment' => $unassigned ? 'unassigned' : null,
             ],
         ]);
     }
@@ -201,6 +201,53 @@ class TicketController extends Controller
     /**
      * UC3: vlasnik javlja da problem nije rešen; tiket se vraća istom agentu.
      */
+    /**
+     * Agent ne može da reši tiket i vraća ga među nedodeljene, da bi ga
+     * preuzeo drugi agent. Razlog se upisuje kao komentar.
+     */
+    public function release(Request $request, Ticket $ticket): RedirectResponse
+    {
+        Gate::authorize('release', $ticket);
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'min:5', 'max:1000'],
+        ], [], ['reason' => 'razlog']);
+
+        if (! $ticket->canTransitionTo('open')) {
+            return $this->transitionNotAllowed($ticket);
+        }
+
+        $released = DB::transaction(function () use ($request, $ticket, $validated) {
+            // Atomično, kao kod preuzimanja: menja se samo ako je tiket i dalje
+            // u obradi kod istog agenta (admin ga nije u međuvremenu predao drugom).
+            $updated = Ticket::whereKey($ticket->id)
+                ->where('status', 'in_progress')
+                ->where('agent_id', $ticket->agent_id)
+                ->update(['agent_id' => null, 'status' => 'open']);
+
+            if ($updated === 0) {
+                return false;
+            }
+
+            $ticket->comments()->create([
+                'user_id' => $request->user()->id,
+                'body' => 'Tiket je vraćen među nedodeljene. Razlog: '.$validated['reason'],
+            ]);
+
+            return true;
+        });
+
+        if (! $released) {
+            return redirect()
+                ->route('tickets.show', $ticket)
+                ->with('error', 'Tiket je u međuvremenu promenjen. Osvežite stranu i pokušajte ponovo.');
+        }
+
+        return redirect()
+            ->route('tickets.index', ['view' => 'unassigned'])
+            ->with('success', "Tiket {$ticket->number} je vraćen među nedodeljene. Drugi agent ga sada može preuzeti.");
+    }
+
     public function reopen(Request $request, Ticket $ticket): RedirectResponse
     {
         Gate::authorize('reopen', $ticket);
