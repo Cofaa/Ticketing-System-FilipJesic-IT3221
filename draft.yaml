@@ -1,0 +1,50 @@
+#Blueprint specifikacije - Helpdesk (Prijava i pracenje kvarova)
+
+models:
+  Category:
+    name: string:100 unique        # VARCHAR(100), naziv ne sme da se ponovi
+    description: text nullable     # opis nije obavezan
+    relationships:
+      hasMany: Ticket              # jedna kategorija -> više tiketa
+
+  Location:
+    name: string:100
+    building: string:100
+    floor: smallInteger nullable
+    relationships:
+      hasMany: Ticket
+
+  Ticket:
+    title: string
+    description: text
+    priority: enum:low,medium,high default:medium
+    status: enum:open,in_progress,resolved,closed default:open   # novi tiket je "Otvoren"
+    user_id: id foreign:users                  # ko je prijavio kvar
+    agent_id: id:user foreign:users nullable   # ko rešava; prazno dok ga niko ne preuzme
+    category_id: id foreign
+    location_id: id foreign
+    relationships:
+      hasMany: Comment
+
+  Comment:
+    body: text
+    ticket_id: id foreign
+    user_id: id foreign
+
+seeders: Category, Location, Ticket, Comment
+
+controllers:
+  Category:
+    resource: web          # index, create, store, show, edit, update, destroy + view-ovi
+
+  Location:
+    resource: web
+
+  Ticket:
+    resource: web
+
+  Comment:
+    resource: store, destroy   # komentar se samo dodaje ili briše, sa stranice tiketa
+
+  Api\Ticket:
+    resource: api          # REST API: /api/tickets, odgovori u JSON-u
