@@ -1,7 +1,151 @@
-{{--
-    @extends('layouts.app')
+@php
+    $steps = array_keys(\App\Models\Ticket::STATUSES);
+    $currentStep = array_search($ticket->status, $steps, true);
 
-    @section('content')
-        ticket.show template
-    @endsection
---}}
+    // Podnaslov svakog koraka u "Toku tiketa". Čuva se samo trenutni status
+    // (bez istorije promena), pa datum znamo samo za kreiranje i trenutni korak.
+    $stepNote = function (int $index) use ($ticket, $currentStep) {
+        if ($index === 0) {
+            return $ticket->created_at?->format('d.m.Y. H:i');
+        }
+        if ($index > $currentStep) {
+            return $index === 1 ? 'Čeka tehničara' : '—';
+        }
+        if ($index === 1 && $ticket->agent) {
+            return 'Tehničar: '.$ticket->agent->name;
+        }
+
+        return $index === $currentStep ? $ticket->updated_at?->format('d.m.Y. H:i') : 'Završeno';
+    };
+@endphp
+
+<x-app-layout>
+    <x-slot name="title">{{ $ticket->number }}</x-slot>
+
+    <div class="max-w-6xl mx-auto px-4 sm:px-0 pt-6 pb-10 space-y-5">
+        @if (session('ticket.created'))
+            <div class="flex items-center gap-3 px-4 py-3 rounded-lg border border-emerald-200 bg-emerald-50" role="status">
+                <img src="{{ asset('images/icons/uspeh.svg') }}" alt="" width="20" height="20" class="size-5 shrink-0">
+                <div class="text-sm">
+                    <p class="font-semibold text-emerald-800">Tiket je uspešno kreiran.</p>
+                    <p class="mt-0.5 text-emerald-700">Broj tiketa je {{ $ticket->number }}. Obavestićemo vas kada tehničar preuzme prijavu.</p>
+                </div>
+            </div>
+        @endif
+
+        <a href="{{ route('tickets.index') }}" class="inline-flex items-center gap-1.5 text-sm font-medium text-indigo-600 hover:text-indigo-800">
+            <img src="{{ asset('images/icons/nazad.svg') }}" alt="" width="16" height="16" class="size-4">
+            Nazad na {{ auth()->user()->isAdmin() || auth()->user()->isAgent() ? 'sve' : 'moje' }} tikete
+        </a>
+
+        <div class="flex flex-wrap items-center gap-3">
+            <h2 class="text-xl font-semibold text-gray-500">{{ $ticket->number }}</h2>
+            <h1 class="text-xl font-semibold text-gray-800">{{ $ticket->title }}</h1>
+            <x-badge :value="$ticket->status" />
+            <x-badge :value="$ticket->priority" />
+        </div>
+
+        <div class="flex flex-col lg:flex-row items-start gap-6">
+            {{-- Leva kolona: opis i komentari --}}
+            <div class="w-full flex-1 min-w-0 space-y-5">
+                <section class="bg-white rounded-lg shadow p-6">
+                    <h3 class="text-base font-semibold text-gray-900">Opis problema</h3>
+                    <p class="mt-2.5 text-sm leading-[22px] text-gray-700 whitespace-pre-line">{{ $ticket->description }}</p>
+
+                    @if ($ticket->attachment_path)
+                        <a href="{{ route('tickets.attachment', $ticket) }}" target="_blank"
+                           class="mt-4 inline-flex items-center gap-2 text-sm font-medium text-indigo-600 hover:text-indigo-800">
+                            <img src="{{ asset('images/icons/prilog.svg') }}" alt="" width="20" height="20" class="size-5">
+                            Prilog ({{ strtoupper(pathinfo($ticket->attachment_path, PATHINFO_EXTENSION)) }})
+                        </a>
+                    @endif
+                </section>
+
+                <section class="bg-white rounded-lg shadow p-6">
+                    <h3 class="text-base font-semibold text-gray-900">Komentari</h3>
+
+                    @forelse ($ticket->comments as $comment)
+                        <div class="mt-3.5 pb-3.5 border-b border-gray-200">
+                            <div class="flex items-baseline gap-2 text-sm">
+                                <span class="font-semibold text-gray-900">{{ $comment->user?->name }}</span>
+                                @if ($comment->user && $comment->user->id === $ticket->agent_id)
+                                    <span class="text-xs font-medium text-indigo-600">Tehničar</span>
+                                @endif
+                                <span class="text-xs text-gray-400">{{ $comment->created_at?->format('d.m.Y. H:i') }}</span>
+                            </div>
+                            <p class="mt-1 text-sm leading-[22px] text-gray-700 whitespace-pre-line">{{ $comment->body }}</p>
+                        </div>
+                    @empty
+                        <p class="mt-3.5 text-sm text-gray-500">Još nema komentara. Tehničar će ovde ostaviti odgovor.</p>
+                    @endforelse
+
+                    <form method="POST" action="{{ route('comments.store') }}" class="mt-3.5">
+                        @csrf
+                        <input type="hidden" name="ticket_id" value="{{ $ticket->id }}">
+
+                        <x-input-label for="body" value="Novi komentar" />
+                        <x-text-input id="body" name="body" type="text" class="mt-1.5 block w-full" :value="old('body')" placeholder="Dodajte komentar…" required />
+                        <x-input-error :messages="$errors->get('body')" class="mt-2" />
+
+                        <div class="mt-3.5 flex justify-end">
+                            <x-primary-button>Pošalji komentar</x-primary-button>
+                        </div>
+                    </form>
+                </section>
+            </div>
+
+            {{-- Desni panel: informacije i tok tiketa --}}
+            <aside class="w-full lg:w-[360px] shrink-0 bg-white rounded-lg shadow p-6 space-y-3.5">
+                <h3 class="text-base font-semibold text-gray-900">Informacije</h3>
+
+                <dl class="space-y-3.5 text-sm">
+                    <div class="flex items-center justify-between gap-4">
+                        <dt class="text-gray-500">Status</dt>
+                        <dd><x-badge :value="$ticket->status" /></dd>
+                    </div>
+                    <div class="flex items-center justify-between gap-4">
+                        <dt class="text-gray-500">Prioritet</dt>
+                        <dd><x-badge :value="$ticket->priority" /></dd>
+                    </div>
+                    <div class="flex items-center justify-between gap-4">
+                        <dt class="text-gray-500">Kategorija</dt>
+                        <dd class="font-medium text-gray-900 text-right">{{ $ticket->category?->name }}</dd>
+                    </div>
+                    <div class="flex items-center justify-between gap-4">
+                        <dt class="text-gray-500">Lokacija</dt>
+                        <dd class="font-medium text-gray-900 text-right">{{ $ticket->location?->label }}</dd>
+                    </div>
+                    <div class="flex items-center justify-between gap-4">
+                        <dt class="text-gray-500">Prijavio/la</dt>
+                        <dd class="font-medium text-gray-900 text-right">{{ $ticket->user?->name }}</dd>
+                    </div>
+                    <div class="flex items-center justify-between gap-4">
+                        <dt class="text-gray-500">Kreiran</dt>
+                        <dd class="font-medium text-gray-900 text-right">{{ $ticket->created_at?->format('d.m.Y. H:i') }}</dd>
+                    </div>
+                    <div class="flex items-center justify-between gap-4">
+                        <dt class="text-gray-500">Dodeljeno</dt>
+                        <dd class="font-medium text-gray-900 text-right">{{ $ticket->agent?->name ?? 'Nije još dodeljeno' }}</dd>
+                    </div>
+                </dl>
+
+                <div class="h-px bg-gray-200"></div>
+
+                <h3 class="text-base font-semibold text-gray-900">Tok tiketa</h3>
+
+                <ol class="space-y-2.5">
+                    @foreach (\App\Models\Ticket::STATUSES as $value => $label)
+                        @php($reached = $loop->index <= $currentStep)
+                        <li class="flex items-center gap-3">
+                            <img src="{{ asset($reached ? 'images/icons/tacka-aktivna.svg' : 'images/icons/tacka.svg') }}" alt="" width="12" height="12" class="size-3 shrink-0">
+                            <div class="leading-tight">
+                                <p class="text-sm {{ $reached ? 'font-semibold text-gray-900' : 'font-medium text-gray-500' }}">{{ $loop->iteration }}. {{ $label }}</p>
+                                <p class="text-xs text-gray-400">{{ $stepNote($loop->index) }}</p>
+                            </div>
+                        </li>
+                    @endforeach
+                </ol>
+            </aside>
+        </div>
+    </div>
+</x-app-layout>

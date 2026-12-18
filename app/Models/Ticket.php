@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,6 +13,22 @@ class Ticket extends Model
     use HasFactory;
 
     /**
+     * Statusi tiketa redom kojim tiket prolazi, sa nazivima za prikaz.
+     */
+    public const STATUSES = [
+        'open' => 'Otvoren',
+        'in_progress' => 'U obradi',
+        'resolved' => 'Rešen',
+        'closed' => 'Zatvoren',
+    ];
+
+    public const PRIORITIES = [
+        'low' => 'Nizak',
+        'medium' => 'Srednji',
+        'high' => 'Visok',
+    ];
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var array
@@ -19,6 +36,7 @@ class Ticket extends Model
     protected $fillable = [
         'title',
         'description',
+        'attachment_path',
         'priority',
         'status',
         'user_id',
@@ -66,5 +84,23 @@ class Ticket extends Model
     public function location(): BelongsTo
     {
         return $this->belongsTo(Location::class);
+    }
+
+    /**
+     * Broj tiketa za prikaz, npr. HD-007.
+     */
+    protected function number(): Attribute
+    {
+        return Attribute::get(fn () => 'HD-'.str_pad((string) $this->id, 3, '0', STR_PAD_LEFT));
+    }
+
+    protected function statusLabel(): Attribute
+    {
+        return Attribute::get(fn () => self::STATUSES[$this->status] ?? $this->status);
+    }
+
+    protected function priorityLabel(): Attribute
+    {
+        return Attribute::get(fn () => self::PRIORITIES[$this->priority] ?? $this->priority);
     }
 }
