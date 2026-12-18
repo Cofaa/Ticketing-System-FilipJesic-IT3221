@@ -2,6 +2,9 @@
 
 namespace Tests\Feature\Http\Controllers;
 
+use App\Http\Controllers\CategoryController;
+use App\Http\Requests\CategoryStoreRequest;
+use App\Http\Requests\CategoryUpdateRequest;
 use App\Models\Category;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\WithFaker;
@@ -10,7 +13,7 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 /**
- * @see \App\Http\Controllers\CategoryController
+ * @see CategoryController
  */
 final class CategoryControllerTest extends TestCase
 {
@@ -28,7 +31,6 @@ final class CategoryControllerTest extends TestCase
         $response->assertViewHas('categories', $categories);
     }
 
-
     #[Test]
     public function create_displays_view(): void
     {
@@ -38,14 +40,13 @@ final class CategoryControllerTest extends TestCase
         $response->assertViewIs('category.create');
     }
 
-
     #[Test]
     public function store_uses_form_request_validation(): void
     {
         $this->assertActionUsesFormRequest(
-            \App\Http\Controllers\CategoryController::class,
+            CategoryController::class,
             'store',
-            \App\Http\Requests\CategoryStoreRequest::class
+            CategoryStoreRequest::class
         );
     }
 
@@ -68,7 +69,6 @@ final class CategoryControllerTest extends TestCase
         $response->assertSessionHas('category.id', $category->id);
     }
 
-
     #[Test]
     public function show_displays_view(): void
     {
@@ -80,7 +80,6 @@ final class CategoryControllerTest extends TestCase
         $response->assertViewIs('category.show');
         $response->assertViewHas('category', $category);
     }
-
 
     #[Test]
     public function edit_displays_view(): void
@@ -94,14 +93,13 @@ final class CategoryControllerTest extends TestCase
         $response->assertViewHas('category', $category);
     }
 
-
     #[Test]
     public function update_uses_form_request_validation(): void
     {
         $this->assertActionUsesFormRequest(
-            \App\Http\Controllers\CategoryController::class,
+            CategoryController::class,
             'update',
-            \App\Http\Requests\CategoryUpdateRequest::class
+            CategoryUpdateRequest::class
         );
     }
 
@@ -122,7 +120,6 @@ final class CategoryControllerTest extends TestCase
 
         $this->assertEquals($name, $category->name);
     }
-
 
     #[Test]
     public function destroy_deletes_and_redirects(): void

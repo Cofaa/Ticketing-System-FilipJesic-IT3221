@@ -2,6 +2,9 @@
 
 namespace Tests\Feature\Http\Controllers;
 
+use App\Http\Controllers\LocationController;
+use App\Http\Requests\LocationStoreRequest;
+use App\Http\Requests\LocationUpdateRequest;
 use App\Models\Location;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\WithFaker;
@@ -10,7 +13,7 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 /**
- * @see \App\Http\Controllers\LocationController
+ * @see LocationController
  */
 final class LocationControllerTest extends TestCase
 {
@@ -28,7 +31,6 @@ final class LocationControllerTest extends TestCase
         $response->assertViewHas('locations', $locations);
     }
 
-
     #[Test]
     public function create_displays_view(): void
     {
@@ -38,14 +40,13 @@ final class LocationControllerTest extends TestCase
         $response->assertViewIs('location.create');
     }
 
-
     #[Test]
     public function store_uses_form_request_validation(): void
     {
         $this->assertActionUsesFormRequest(
-            \App\Http\Controllers\LocationController::class,
+            LocationController::class,
             'store',
-            \App\Http\Requests\LocationStoreRequest::class
+            LocationStoreRequest::class
         );
     }
 
@@ -71,7 +72,6 @@ final class LocationControllerTest extends TestCase
         $response->assertSessionHas('location.id', $location->id);
     }
 
-
     #[Test]
     public function show_displays_view(): void
     {
@@ -83,7 +83,6 @@ final class LocationControllerTest extends TestCase
         $response->assertViewIs('location.show');
         $response->assertViewHas('location', $location);
     }
-
 
     #[Test]
     public function edit_displays_view(): void
@@ -97,14 +96,13 @@ final class LocationControllerTest extends TestCase
         $response->assertViewHas('location', $location);
     }
 
-
     #[Test]
     public function update_uses_form_request_validation(): void
     {
         $this->assertActionUsesFormRequest(
-            \App\Http\Controllers\LocationController::class,
+            LocationController::class,
             'update',
-            \App\Http\Requests\LocationUpdateRequest::class
+            LocationUpdateRequest::class
         );
     }
 
@@ -128,7 +126,6 @@ final class LocationControllerTest extends TestCase
         $this->assertEquals($name, $location->name);
         $this->assertEquals($building, $location->building);
     }
-
 
     #[Test]
     public function destroy_deletes_and_redirects(): void

@@ -2,6 +2,9 @@
 
 namespace Tests\Feature\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\TicketController;
+use App\Http\Requests\Api\TicketStoreRequest;
+use App\Http\Requests\Api\TicketUpdateRequest;
 use App\Models\Category;
 use App\Models\Location;
 use App\Models\Ticket;
@@ -13,7 +16,7 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 /**
- * @see \App\Http\Controllers\Api\TicketController
+ * @see TicketController
  */
 final class TicketControllerTest extends TestCase
 {
@@ -30,14 +33,13 @@ final class TicketControllerTest extends TestCase
         $response->assertJsonStructure([]);
     }
 
-
     #[Test]
     public function store_uses_form_request_validation(): void
     {
         $this->assertActionUsesFormRequest(
-            \App\Http\Controllers\Api\TicketController::class,
+            TicketController::class,
             'store',
-            \App\Http\Requests\Api\TicketStoreRequest::class
+            TicketStoreRequest::class
         );
     }
 
@@ -78,7 +80,6 @@ final class TicketControllerTest extends TestCase
         $response->assertJsonStructure([]);
     }
 
-
     #[Test]
     public function show_behaves_as_expected(): void
     {
@@ -90,14 +91,13 @@ final class TicketControllerTest extends TestCase
         $response->assertJsonStructure([]);
     }
 
-
     #[Test]
     public function update_uses_form_request_validation(): void
     {
         $this->assertActionUsesFormRequest(
-            \App\Http\Controllers\Api\TicketController::class,
+            TicketController::class,
             'update',
-            \App\Http\Requests\Api\TicketUpdateRequest::class
+            TicketUpdateRequest::class
         );
     }
 
@@ -136,7 +136,6 @@ final class TicketControllerTest extends TestCase
         $this->assertEquals($category->id, $ticket->category_id);
         $this->assertEquals($location->id, $ticket->location_id);
     }
-
 
     #[Test]
     public function destroy_deletes_and_responds_with(): void

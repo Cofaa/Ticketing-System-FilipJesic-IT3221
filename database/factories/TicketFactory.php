@@ -17,8 +17,8 @@ class TicketFactory extends Factory
         return [
             'title' => fake()->sentence(4),
             'description' => fake()->text(),
-            'priority' => fake()->randomElement(["low","medium","high"]),
-            'status' => fake()->randomElement(["open","in_progress","resolved","closed"]),
+            'priority' => fake()->randomElement(['low', 'medium', 'high']),
+            'status' => fake()->randomElement(['open', 'in_progress', 'resolved', 'closed']),
             'user_id' => User::factory(),
             'agent_id' => User::factory(),
             'category_id' => Category::factory(),

@@ -2,6 +2,9 @@
 
 namespace Tests\Feature\Http\Controllers;
 
+use App\Http\Controllers\TicketController;
+use App\Http\Requests\TicketStoreRequest;
+use App\Http\Requests\TicketUpdateRequest;
 use App\Models\Category;
 use App\Models\Location;
 use App\Models\Ticket;
@@ -13,7 +16,7 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 /**
- * @see \App\Http\Controllers\TicketController
+ * @see TicketController
  */
 final class TicketControllerTest extends TestCase
 {
@@ -31,7 +34,6 @@ final class TicketControllerTest extends TestCase
         $response->assertViewHas('tickets', $tickets);
     }
 
-
     #[Test]
     public function create_displays_view(): void
     {
@@ -41,14 +43,13 @@ final class TicketControllerTest extends TestCase
         $response->assertViewIs('ticket.create');
     }
 
-
     #[Test]
     public function store_uses_form_request_validation(): void
     {
         $this->assertActionUsesFormRequest(
-            \App\Http\Controllers\TicketController::class,
+            TicketController::class,
             'store',
-            \App\Http\Requests\TicketStoreRequest::class
+            TicketStoreRequest::class
         );
     }
 
@@ -89,7 +90,6 @@ final class TicketControllerTest extends TestCase
         $response->assertSessionHas('ticket.id', $ticket->id);
     }
 
-
     #[Test]
     public function show_displays_view(): void
     {
@@ -101,7 +101,6 @@ final class TicketControllerTest extends TestCase
         $response->assertViewIs('ticket.show');
         $response->assertViewHas('ticket', $ticket);
     }
-
 
     #[Test]
     public function edit_displays_view(): void
@@ -115,14 +114,13 @@ final class TicketControllerTest extends TestCase
         $response->assertViewHas('ticket', $ticket);
     }
 
-
     #[Test]
     public function update_uses_form_request_validation(): void
     {
         $this->assertActionUsesFormRequest(
-            \App\Http\Controllers\TicketController::class,
+            TicketController::class,
             'update',
-            \App\Http\Requests\TicketUpdateRequest::class
+            TicketUpdateRequest::class
         );
     }
 
@@ -161,7 +159,6 @@ final class TicketControllerTest extends TestCase
         $this->assertEquals($category->id, $ticket->category_id);
         $this->assertEquals($location->id, $ticket->location_id);
     }
-
 
     #[Test]
     public function destroy_deletes_and_redirects(): void

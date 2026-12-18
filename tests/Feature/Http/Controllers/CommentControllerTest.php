@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Http\Controllers;
 
+use App\Http\Controllers\CommentController;
+use App\Http\Requests\CommentStoreRequest;
 use App\Models\Comment;
 use App\Models\Ticket;
 use App\Models\User;
@@ -12,7 +14,7 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 /**
- * @see \App\Http\Controllers\CommentController
+ * @see CommentController
  */
 final class CommentControllerTest extends TestCase
 {
@@ -22,9 +24,9 @@ final class CommentControllerTest extends TestCase
     public function store_uses_form_request_validation(): void
     {
         $this->assertActionUsesFormRequest(
-            \App\Http\Controllers\CommentController::class,
+            CommentController::class,
             'store',
-            \App\Http\Requests\CommentStoreRequest::class
+            CommentStoreRequest::class
         );
     }
 
@@ -52,7 +54,6 @@ final class CommentControllerTest extends TestCase
         $response->assertRedirect(route('tickets.show', $comment->ticket_id));
         $response->assertSessionHas('comment.id', $comment->id);
     }
-
 
     #[Test]
     public function destroy_deletes_and_redirects(): void
