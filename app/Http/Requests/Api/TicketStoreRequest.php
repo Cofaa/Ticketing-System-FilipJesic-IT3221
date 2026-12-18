@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Api;
 
+use App\Models\Ticket;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class TicketStoreRequest extends FormRequest
 {
@@ -16,16 +18,16 @@ class TicketStoreRequest extends FormRequest
 
     /**
      * Get the validation rules that apply to the request.
+     *
+     * user_id, status i agent_id se ne primaju od klijenta: prijavilac je
+     * vlasnik tokena, a novi tiket je uvek "open" i bez agenta.
      */
     public function rules(): array
     {
         return [
-            'title' => ['required', 'string'],
+            'title' => ['required', 'string', 'max:255'],
             'description' => ['required', 'string'],
-            'priority' => ['required', 'in:low,medium,high'],
-            'status' => ['required', 'in:open,in_progress,resolved,closed'],
-            'user_id' => ['required', 'integer', 'exists:users,id'],
-            'agent_id' => ['nullable', 'integer', 'exists:users,id'],
+            'priority' => ['required', Rule::in(array_keys(Ticket::PRIORITIES))],
             'category_id' => ['required', 'integer', 'exists:categories,id'],
             'location_id' => ['required', 'integer', 'exists:locations,id'],
         ];
