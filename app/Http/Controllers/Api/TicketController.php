@@ -11,6 +11,7 @@ use App\Models\Ticket;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class TicketController extends Controller
@@ -65,7 +66,8 @@ class TicketController extends Controller
     {
         Gate::authorize('delete', $ticket);
 
-        $ticket->delete();
+        // Komentari i tiket se brišu zajedno: ili sve, ili ništa (vidi Ticket::booted).
+        DB::transaction(fn () => $ticket->delete());
 
         return response()->noContent();
     }
