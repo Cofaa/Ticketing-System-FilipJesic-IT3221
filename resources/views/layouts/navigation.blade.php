@@ -27,6 +27,9 @@
                         <x-nav-link :href="route('locations.index')" :active="request()->routeIs('locations.*')">
                             Lokacije
                         </x-nav-link>
+                        <x-nav-link :href="route('users.index')" :active="request()->routeIs('users.*')">
+                            Korisnici
+                        </x-nav-link>
                     @endcan
                 </div>
             </div>
@@ -87,6 +90,9 @@
                 </x-responsive-nav-link>
                 <x-responsive-nav-link :href="route('locations.index')" :active="request()->routeIs('locations.*')">
                     Lokacije
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('users.index')" :active="request()->routeIs('users.*')">
+                    Korisnici
                 </x-responsive-nav-link>
             @endcan
         </div>
