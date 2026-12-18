@@ -20,6 +20,13 @@ final class CommentControllerTest extends TestCase
 {
     use AdditionalAssertions, RefreshDatabase, WithFaker;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->actingAs(User::factory()->create());
+    }
+
     #[Test]
     public function store_uses_form_request_validation(): void
     {

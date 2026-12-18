@@ -22,6 +22,25 @@ final class TicketControllerTest extends TestCase
 {
     use AdditionalAssertions, RefreshDatabase, WithFaker;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->actingAs(User::factory()->create());
+    }
+
+    #[Test]
+    public function guest_is_redirected_to_login(): void
+    {
+        // setUp() je prijavio korisnika, pa ga ovde odjavljujemo.
+        auth()->logout();
+        $this->assertGuest();
+
+        $response = $this->get('/tickets');
+
+        $response->assertRedirect(route('login'));
+    }
+
     #[Test]
     public function index_displays_view(): void
     {
