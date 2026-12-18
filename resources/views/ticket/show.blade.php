@@ -170,6 +170,40 @@
                     </form>
                 @endcan
 
+                {{-- UC3: dodeljeni agent (ili admin) označava tiket kao rešen --}}
+                @can('resolve', $ticket)
+                    <form method="POST" action="{{ route('tickets.resolve', $ticket) }}">
+                        @csrf
+                        @method('PATCH')
+                        <x-primary-button class="w-full">Označi kao rešen</x-primary-button>
+                    </form>
+                @endcan
+
+                {{-- UC3: vlasnik potvrđuje rešenje ili vraća tiket u obradu --}}
+                @can('close', $ticket)
+                    <div class="rounded-md border border-green-200 bg-green-50 px-4 py-3">
+                        <p class="text-sm font-semibold text-green-800">Tehničar je označio kvar kao rešen.</p>
+                        <p class="mt-0.5 text-sm text-green-700">Proverite da li sve radi i potvrdite rešenje.</p>
+                    </div>
+
+                    <form method="POST" action="{{ route('tickets.close', $ticket) }}">
+                        @csrf
+                        @method('PATCH')
+                        <x-primary-button class="w-full">Potvrdi rešenje</x-primary-button>
+                    </form>
+                @endcan
+
+                @can('reopen', $ticket)
+                    <form method="POST" action="{{ route('tickets.reopen', $ticket) }}">
+                        @csrf
+                        @method('PATCH')
+                        <x-input-label for="reason" value="Problem nije rešen?" />
+                        <x-text-input id="reason" name="reason" type="text" class="mt-1.5 block w-full" :value="old('reason')" placeholder="Ukratko opišite šta i dalje ne radi…" required minlength="5" maxlength="1000" />
+                        <x-input-error :messages="$errors->get('reason')" class="mt-2" />
+                        <x-secondary-button type="submit" class="mt-2 w-full">Nije rešeno – vrati u obradu</x-secondary-button>
+                    </form>
+                @endcan
+
                 <div class="h-px bg-gray-200"></div>
 
                 <h3 class="text-base font-semibold text-gray-900">Tok tiketa</h3>

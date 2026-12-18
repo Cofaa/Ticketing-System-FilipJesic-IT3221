@@ -22,6 +22,18 @@ class Ticket extends Model
         'closed' => 'Zatvoren',
     ];
 
+    /**
+     * Dozvoljeni prelazi statusa (dijagram stanja tiketa):
+     * open -> in_progress -> resolved -> closed, uz resolved -> in_progress
+     * kada vlasnik javi da problem nije rešen. Zatvoren tiket je konačan.
+     */
+    public const TRANSITIONS = [
+        'open' => ['in_progress'],
+        'in_progress' => ['resolved'],
+        'resolved' => ['closed', 'in_progress'],
+        'closed' => [],
+    ];
+
     public const PRIORITIES = [
         'low' => 'Nizak',
         'medium' => 'Srednji',
@@ -102,5 +114,13 @@ class Ticket extends Model
     protected function priorityLabel(): Attribute
     {
         return Attribute::get(fn () => self::PRIORITIES[$this->priority] ?? $this->priority);
+    }
+
+    /**
+     * Da li dijagram stanja dozvoljava prelaz iz trenutnog statusa u $status.
+     */
+    public function canTransitionTo(string $status): bool
+    {
+        return in_array($status, self::TRANSITIONS[$this->status] ?? [], true);
     }
 }
