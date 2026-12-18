@@ -24,7 +24,8 @@ final class LocationControllerTest extends TestCase
     {
         parent::setUp();
 
-        $this->actingAs(User::factory()->create());
+        // Kategorije i lokacije menja samo admin (Gate 'admin', middleware can:admin).
+        $this->actingAs(User::factory()->admin()->create());
     }
 
     #[Test]

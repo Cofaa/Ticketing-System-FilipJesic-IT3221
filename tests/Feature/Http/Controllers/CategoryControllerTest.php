@@ -24,7 +24,16 @@ final class CategoryControllerTest extends TestCase
     {
         parent::setUp();
 
-        $this->actingAs(User::factory()->create());
+        // Kategorije i lokacije menja samo admin (Gate 'admin', middleware can:admin).
+        $this->actingAs(User::factory()->admin()->create());
+    }
+
+    #[Test]
+    public function regular_user_gets_403_on_categories(): void
+    {
+        $response = $this->actingAs(User::factory()->create())->get('/categories');
+
+        $response->assertForbidden();
     }
 
     #[Test]
