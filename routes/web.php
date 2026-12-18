@@ -11,8 +11,9 @@ Route::get('/', function () {
     return view('welcome');
 });
 
+// Posle prijave Breeze vodi na "dashboard"; početna strana portala su "Moji tiketi".
 Route::get('/dashboard', function () {
-    return view('dashboard');
+    return redirect()->route('tickets.index');
 })->middleware(['auth', 'verified'])->name('dashboard');
 
 Route::middleware('auth')->group(function () {
@@ -23,6 +24,7 @@ Route::middleware('auth')->group(function () {
     Route::resource('categories', CategoryController::class);
     Route::resource('locations', LocationController::class);
     Route::resource('tickets', TicketController::class);
+    Route::get('tickets/{ticket}/attachment', [TicketController::class, 'attachment'])->name('tickets.attachment');
     Route::resource('comments', CommentController::class)->only('store', 'destroy');
 });
 

@@ -20,11 +20,14 @@ final class CommentControllerTest extends TestCase
 {
     use AdditionalAssertions, RefreshDatabase, WithFaker;
 
+    private User $user;
+
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->actingAs(User::factory()->create());
+        $this->user = User::factory()->create();
+        $this->actingAs($this->user);
     }
 
     #[Test]
@@ -41,25 +44,37 @@ final class CommentControllerTest extends TestCase
     public function store_saves_and_redirects(): void
     {
         $body = fake()->text();
-        $ticket = Ticket::factory()->create();
-        $user = User::factory()->create();
+        $ticket = Ticket::factory()->for($this->user)->create();
 
         $response = $this->post(route('comments.store'), [
             'body' => $body,
             'ticket_id' => $ticket->id,
-            'user_id' => $user->id,
         ]);
 
+        // Autor komentara je uvek prijavljeni korisnik.
         $comments = Comment::query()
             ->where('body', $body)
             ->where('ticket_id', $ticket->id)
-            ->where('user_id', $user->id)
+            ->where('user_id', $this->user->id)
             ->get();
         $this->assertCount(1, $comments);
         $comment = $comments->first();
 
         $response->assertRedirect(route('tickets.show', $comment->ticket_id));
         $response->assertSessionHas('comment.id', $comment->id);
+    }
+
+    #[Test]
+    public function store_is_forbidden_on_other_users_ticket(): void
+    {
+        $ticket = Ticket::factory()->create();
+
+        $this->post(route('comments.store'), [
+            'body' => 'Tuđi tiket',
+            'ticket_id' => $ticket->id,
+        ])->assertForbidden();
+
+        $this->assertDatabaseCount('comments', 0);
     }
 
     #[Test]

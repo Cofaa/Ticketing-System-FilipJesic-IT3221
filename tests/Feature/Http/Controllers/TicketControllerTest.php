@@ -11,6 +11,8 @@ use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\WithFaker;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use JMac\Testing\Traits\AdditionalAssertions;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -22,11 +24,14 @@ final class TicketControllerTest extends TestCase
 {
     use AdditionalAssertions, RefreshDatabase, WithFaker;
 
+    private User $user;
+
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->actingAs(User::factory()->create());
+        $this->user = User::factory()->create();
+        $this->actingAs($this->user);
     }
 
     #[Test]
@@ -44,13 +49,54 @@ final class TicketControllerTest extends TestCase
     #[Test]
     public function index_displays_view(): void
     {
-        $tickets = Ticket::factory()->count(3)->create();
+        $tickets = Ticket::factory()->count(3)->for($this->user)->create();
 
         $response = $this->get(route('tickets.index'));
 
         $response->assertOk();
         $response->assertViewIs('ticket.index');
-        $response->assertViewHas('tickets', $tickets);
+        $response->assertViewHas('tickets', fn ($viewTickets) => $viewTickets->pluck('id')->sort()->values()->all() === $tickets->pluck('id')->sort()->values()->all());
+    }
+
+    #[Test]
+    public function index_shows_only_own_tickets_to_user(): void
+    {
+        $own = Ticket::factory()->for($this->user)->create();
+        $foreign = Ticket::factory()->create();
+
+        $response = $this->get(route('tickets.index'));
+
+        $response->assertOk();
+        $response->assertSee($own->title);
+        $response->assertDontSee($foreign->title);
+    }
+
+    #[Test]
+    public function index_shows_all_tickets_to_agent(): void
+    {
+        $tickets = Ticket::factory()->count(2)->create();
+
+        $response = $this->actingAs(User::factory()->agent()->create())->get(route('tickets.index'));
+
+        $response->assertOk();
+        $response->assertViewHas('tickets', fn ($viewTickets) => $viewTickets->count() === 2);
+        $response->assertSee($tickets[0]->title);
+    }
+
+    #[Test]
+    public function index_filters_by_status_and_search(): void
+    {
+        $open = Ticket::factory()->for($this->user)->create(['status' => 'open', 'title' => 'Ne radi projektor']);
+        Ticket::factory()->for($this->user)->create(['status' => 'closed', 'title' => 'Ne radi miš']);
+
+        $this->get(route('tickets.index', ['status' => 'open']))
+            ->assertViewHas('tickets', fn ($tickets) => $tickets->pluck('id')->all() === [$open->id]);
+
+        $this->get(route('tickets.index', ['q' => 'projektor']))
+            ->assertViewHas('tickets', fn ($tickets) => $tickets->pluck('id')->all() === [$open->id]);
+
+        $this->get(route('tickets.index', ['q' => $open->number]))
+            ->assertViewHas('tickets', fn ($tickets) => $tickets->pluck('id')->all() === [$open->id]);
     }
 
     #[Test]
@@ -78,8 +124,6 @@ final class TicketControllerTest extends TestCase
         $title = fake()->sentence(4);
         $description = fake()->text();
         $priority = fake()->randomElement(['low', 'medium', 'high']);
-        $status = fake()->randomElement(['open', 'in_progress', 'resolved', 'closed']);
-        $user = User::factory()->create();
         $category = Category::factory()->create();
         $location = Location::factory()->create();
 
@@ -87,8 +131,6 @@ final class TicketControllerTest extends TestCase
             'title' => $title,
             'description' => $description,
             'priority' => $priority,
-            'status' => $status,
-            'user_id' => $user->id,
             'category_id' => $category->id,
             'location_id' => $location->id,
         ]);
@@ -97,28 +139,101 @@ final class TicketControllerTest extends TestCase
             ->where('title', $title)
             ->where('description', $description)
             ->where('priority', $priority)
-            ->where('status', $status)
-            ->where('user_id', $user->id)
             ->where('category_id', $category->id)
             ->where('location_id', $location->id)
             ->get();
         $this->assertCount(1, $tickets);
         $ticket = $tickets->first();
 
-        $response->assertRedirect(route('tickets.index'));
+        // Prijavilac i status se ne šalju iz forme, postavlja ih kontroler.
+        $this->assertEquals($this->user->id, $ticket->user_id);
+        $this->assertEquals('open', $ticket->status);
+        $this->assertNull($ticket->agent_id);
+
+        $response->assertRedirect(route('tickets.show', $ticket));
         $response->assertSessionHas('ticket.id', $ticket->id);
+        $response->assertSessionHas('ticket.created', true);
+    }
+
+    #[Test]
+    public function store_ignores_status_and_user_from_form(): void
+    {
+        $otherUser = User::factory()->create();
+
+        $this->post(route('tickets.store'), [
+            'title' => 'Pokušaj podmetanja',
+            'description' => 'Opis',
+            'priority' => 'low',
+            'status' => 'closed',
+            'user_id' => $otherUser->id,
+            'category_id' => Category::factory()->create()->id,
+            'location_id' => Location::factory()->create()->id,
+        ]);
+
+        $ticket = Ticket::where('title', 'Pokušaj podmetanja')->firstOrFail();
+        $this->assertEquals($this->user->id, $ticket->user_id);
+        $this->assertEquals('open', $ticket->status);
+    }
+
+    #[Test]
+    public function store_saves_attachment_and_owner_can_download_it(): void
+    {
+        Storage::fake();
+
+        $this->post(route('tickets.store'), [
+            'title' => 'Kvar sa slikom',
+            'description' => 'Opis',
+            'priority' => 'high',
+            'category_id' => Category::factory()->create()->id,
+            'location_id' => Location::factory()->create()->id,
+            'attachment' => UploadedFile::fake()->image('kvar.jpg'),
+        ])->assertSessionHasNoErrors();
+
+        $ticket = Ticket::where('title', 'Kvar sa slikom')->firstOrFail();
+        $this->assertNotNull($ticket->attachment_path);
+        Storage::assertExists($ticket->attachment_path);
+
+        $this->get(route('tickets.attachment', $ticket))->assertOk();
+        $this->actingAs(User::factory()->create())
+            ->get(route('tickets.attachment', $ticket))
+            ->assertForbidden();
+    }
+
+    #[Test]
+    public function store_rejects_invalid_attachment(): void
+    {
+        $response = $this->post(route('tickets.store'), [
+            'title' => 'Kvar',
+            'description' => 'Opis',
+            'priority' => 'high',
+            'category_id' => Category::factory()->create()->id,
+            'location_id' => Location::factory()->create()->id,
+            'attachment' => UploadedFile::fake()->create('virus.exe', 10),
+        ]);
+
+        $response->assertSessionHasErrors('attachment');
+        $this->assertDatabaseCount('tickets', 0);
     }
 
     #[Test]
     public function show_displays_view(): void
     {
-        $ticket = Ticket::factory()->create();
+        $ticket = Ticket::factory()->for($this->user)->create();
 
         $response = $this->get(route('tickets.show', $ticket));
 
         $response->assertOk();
         $response->assertViewIs('ticket.show');
         $response->assertViewHas('ticket', $ticket);
+        $response->assertSee($ticket->number);
+    }
+
+    #[Test]
+    public function show_is_forbidden_for_other_users_ticket(): void
+    {
+        $ticket = Ticket::factory()->create();
+
+        $this->get(route('tickets.show', $ticket))->assertForbidden();
     }
 
     #[Test]

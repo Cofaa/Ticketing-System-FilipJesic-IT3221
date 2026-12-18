@@ -16,13 +16,21 @@ class CommentStoreRequest extends FormRequest
 
     /**
      * Get the validation rules that apply to the request.
+     *
+     * Autor komentara se ne šalje iz forme: to je uvek prijavljeni korisnik.
      */
     public function rules(): array
     {
         return [
             'body' => ['required', 'string'],
             'ticket_id' => ['required', 'integer', 'exists:tickets,id'],
-            'user_id' => ['required', 'integer', 'exists:users,id'],
+        ];
+    }
+
+    public function attributes(): array
+    {
+        return [
+            'body' => 'komentar',
         ];
     }
 }
