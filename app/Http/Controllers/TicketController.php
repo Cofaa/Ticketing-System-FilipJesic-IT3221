@@ -10,6 +10,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -175,6 +176,77 @@ class TicketController extends Controller
         return redirect()
             ->route('tickets.show', $ticket)
             ->with('success', 'Preuzeli ste tiket. Status je sada „U obradi”.');
+    }
+
+    /**
+     * UC3: dodeljeni agent (ili admin) označava tiket kao rešen.
+     */
+    public function resolve(Request $request, Ticket $ticket): RedirectResponse
+    {
+        Gate::authorize('resolve', $ticket);
+
+        return $this->changeStatus($ticket, 'resolved', 'Tiket je označen kao rešen. Čeka se potvrda korisnika.');
+    }
+
+    /**
+     * UC3: vlasnik potvrđuje rešenje i zatvara tiket.
+     */
+    public function close(Request $request, Ticket $ticket): RedirectResponse
+    {
+        Gate::authorize('close', $ticket);
+
+        return $this->changeStatus($ticket, 'closed', 'Hvala na potvrdi. Tiket je zatvoren.');
+    }
+
+    /**
+     * UC3: vlasnik javlja da problem nije rešen; tiket se vraća istom agentu.
+     */
+    public function reopen(Request $request, Ticket $ticket): RedirectResponse
+    {
+        Gate::authorize('reopen', $ticket);
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'min:5', 'max:1000'],
+        ], [], ['reason' => 'razlog']);
+
+        if (! $ticket->canTransitionTo('in_progress')) {
+            return $this->transitionNotAllowed($ticket);
+        }
+
+        // Status i komentar sa razlogom idu zajedno: ili se upišu oba, ili nijedno.
+        DB::transaction(function () use ($request, $ticket, $validated) {
+            $ticket->update(['status' => 'in_progress']);
+
+            $ticket->comments()->create([
+                'user_id' => $request->user()->id,
+                'body' => 'Nije rešeno, tiket je vraćen u obradu. Razlog: '.$validated['reason'],
+            ]);
+        });
+
+        return redirect()
+            ->route('tickets.show', $ticket)
+            ->with('success', 'Tiket je vraćen u obradu. Agent će videti vaš razlog u komentarima.');
+    }
+
+    /**
+     * Promena statusa uz proveru dijagrama stanja (Ticket::TRANSITIONS).
+     */
+    private function changeStatus(Ticket $ticket, string $status, string $message): RedirectResponse
+    {
+        if (! $ticket->canTransitionTo($status)) {
+            return $this->transitionNotAllowed($ticket);
+        }
+
+        $ticket->update(['status' => $status]);
+
+        return redirect()->route('tickets.show', $ticket)->with('success', $message);
+    }
+
+    private function transitionNotAllowed(Ticket $ticket): RedirectResponse
+    {
+        return redirect()
+            ->route('tickets.show', $ticket)
+            ->with('error', "Tiket sa statusom „{$ticket->status_label}” ne može da pređe u traženi status.");
     }
 
     public function edit(Request $request, Ticket $ticket): View

@@ -27,6 +27,9 @@ Route::middleware('auth')->group(function () {
     Route::get('tickets/{ticket}/attachment', [TicketController::class, 'attachment'])->name('tickets.attachment');
     Route::patch('tickets/{ticket}/assign', [TicketController::class, 'assign'])->name('tickets.assign');
     Route::patch('tickets/{ticket}/claim', [TicketController::class, 'claim'])->name('tickets.claim');
+    Route::patch('tickets/{ticket}/resolve', [TicketController::class, 'resolve'])->name('tickets.resolve');
+    Route::patch('tickets/{ticket}/close', [TicketController::class, 'close'])->name('tickets.close');
+    Route::patch('tickets/{ticket}/reopen', [TicketController::class, 'reopen'])->name('tickets.reopen');
     Route::resource('comments', CommentController::class)->only('store', 'destroy');
 });
 

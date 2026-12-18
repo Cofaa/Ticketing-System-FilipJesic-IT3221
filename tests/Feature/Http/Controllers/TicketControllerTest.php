@@ -459,4 +459,121 @@ final class TicketControllerTest extends TestCase
         $this->actingAs($this->user)->get(route('tickets.show', $ticket))
             ->assertDontSee('Preuzmi tiket')->assertDontSee('Dodeli agenta');
     }
+
+    // ---- UC3: obrada i zatvaranje ----
+
+    #[Test]
+    public function agent_resolves_own_ticket(): void
+    {
+        $agent = User::factory()->agent()->create();
+        $ticket = Ticket::factory()->create(['status' => 'in_progress', 'agent_id' => $agent->id]);
+
+        $response = $this->actingAs($agent)->patch(route('tickets.resolve', $ticket));
+
+        $response->assertRedirect(route('tickets.show', $ticket));
+        $response->assertSessionHas('success');
+        $this->assertEquals('resolved', $ticket->fresh()->status);
+    }
+
+    #[Test]
+    public function other_agent_gets_403_on_resolve(): void
+    {
+        $agent = User::factory()->agent()->create();
+        $ticket = Ticket::factory()->create(['status' => 'in_progress', 'agent_id' => $agent->id]);
+
+        $response = $this->actingAs(User::factory()->agent()->create())->patch(route('tickets.resolve', $ticket));
+
+        $response->assertForbidden();
+        $this->assertEquals('in_progress', $ticket->fresh()->status);
+    }
+
+    #[Test]
+    public function owner_closes_resolved_ticket(): void
+    {
+        $ticket = Ticket::factory()->for($this->user)->create(['status' => 'resolved']);
+
+        $response = $this->patch(route('tickets.close', $ticket));
+
+        $response->assertRedirect(route('tickets.show', $ticket));
+        $response->assertSessionHas('success');
+        $this->assertEquals('closed', $ticket->fresh()->status);
+    }
+
+    #[Test]
+    public function owner_reopens_resolved_ticket_and_reason_is_saved_as_comment(): void
+    {
+        $agent = User::factory()->agent()->create();
+        $ticket = Ticket::factory()->for($this->user)->create(['status' => 'resolved', 'agent_id' => $agent->id]);
+
+        $response = $this->patch(route('tickets.reopen', $ticket), [
+            'reason' => 'Projektor se i dalje gasi posle pet minuta.',
+        ]);
+
+        $response->assertRedirect(route('tickets.show', $ticket));
+        $response->assertSessionHas('success');
+
+        $ticket->refresh();
+        $this->assertEquals('in_progress', $ticket->status);
+        // Tiket ostaje istom agentu.
+        $this->assertEquals($agent->id, $ticket->agent_id);
+
+        $comment = $ticket->comments()->sole();
+        $this->assertEquals($this->user->id, $comment->user_id);
+        $this->assertStringContainsString('Projektor se i dalje gasi posle pet minuta.', $comment->body);
+    }
+
+    #[Test]
+    public function reopen_requires_reason(): void
+    {
+        $ticket = Ticket::factory()->for($this->user)->create(['status' => 'resolved']);
+
+        $response = $this->patch(route('tickets.reopen', $ticket), ['reason' => '']);
+
+        $response->assertSessionHasErrors('reason');
+        $this->assertEquals('resolved', $ticket->fresh()->status);
+        $this->assertDatabaseCount('comments', 0);
+    }
+
+    #[Test]
+    public function other_user_gets_403_on_close(): void
+    {
+        $ticket = Ticket::factory()->create(['status' => 'resolved']);
+
+        $response = $this->patch(route('tickets.close', $ticket));
+
+        $response->assertForbidden();
+        $this->assertEquals('resolved', $ticket->fresh()->status);
+    }
+
+    #[Test]
+    public function transition_not_in_state_diagram_is_rejected_even_if_policy_allows(): void
+    {
+        // Policy se preskače (Gate::before), pa ostaje samo provera dijagrama stanja.
+        Gate::before(fn () => true);
+        $ticket = Ticket::factory()->for($this->user)->create(['status' => 'open']);
+
+        $response = $this->patch(route('tickets.close', $ticket));
+
+        $response->assertRedirect(route('tickets.show', $ticket));
+        $response->assertSessionHas('error');
+        $this->assertEquals('open', $ticket->fresh()->status);
+    }
+
+    #[Test]
+    public function show_displays_status_buttons_by_role(): void
+    {
+        $agent = User::factory()->agent()->create();
+        $inProgress = Ticket::factory()->for($this->user)->create(['status' => 'in_progress', 'agent_id' => $agent->id]);
+        $resolved = Ticket::factory()->for($this->user)->create(['status' => 'resolved', 'agent_id' => $agent->id]);
+
+        $this->actingAs($agent)->get(route('tickets.show', $inProgress))->assertSee('Označi kao rešen');
+        $this->actingAs($this->user)->get(route('tickets.show', $inProgress))->assertDontSee('Označi kao rešen');
+
+        $this->actingAs($this->user)->get(route('tickets.show', $resolved))
+            ->assertSee('Potvrdi rešenje')
+            ->assertSee('Nije rešeno – vrati u obradu');
+        $this->actingAs($agent)->get(route('tickets.show', $resolved))
+            ->assertDontSee('Potvrdi rešenje')
+            ->assertDontSee('Nije rešeno – vrati u obradu');
+    }
 }
