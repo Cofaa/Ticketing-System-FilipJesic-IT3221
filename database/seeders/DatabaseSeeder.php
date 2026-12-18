@@ -15,11 +15,34 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
+        // Demo nalozi sa poznatim emailom; lozinka za sve je "password".
+        User::factory()->admin()->create([
+            'name' => 'Admin Helpdesk',
+            'email' => 'admin@helpdesk.test',
+            'password' => 'password',
+        ]);
+
+        User::factory()->agent()->create([
+            'name' => 'Agent Helpdesk',
+            'email' => 'agent@helpdesk.test',
+            'password' => 'password',
+        ]);
 
         User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+            'name' => 'Korisnik Helpdesk',
+            'email' => 'user@helpdesk.test',
+            'password' => 'password',
+        ]);
+
+        // Dodatni nasumični nalozi.
+        User::factory()->agent()->count(2)->create();
+        User::factory()->count(5)->create();
+
+        $this->call([
+            CategorySeeder::class,
+            LocationSeeder::class,
+            TicketSeeder::class,
+            CommentSeeder::class,
         ]);
     }
 }
