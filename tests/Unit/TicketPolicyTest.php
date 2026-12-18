@@ -158,4 +158,18 @@ final class TicketPolicyTest extends TestCase
         $this->assertFalse($this->policy->resolve($this->owner, $inProgress));
         $this->assertFalse($this->policy->resolve($this->agent, $this->ticket(['agent_id' => $this->agent->id, 'status' => 'open'])));
     }
+
+    #[Test]
+    public function only_assigned_agent_or_admin_can_release_ticket_in_progress(): void
+    {
+        $inProgress = $this->ticket(['agent_id' => $this->agent->id, 'status' => 'in_progress']);
+
+        $this->assertTrue($this->policy->release($this->agent, $inProgress));
+        $this->assertTrue($this->policy->release($this->admin, $inProgress));
+        $this->assertFalse($this->policy->release($this->otherAgent, $inProgress));
+        $this->assertFalse($this->policy->release($this->owner, $inProgress));
+
+        // Samo dok je u obradi: rešen tiket se ne vraća u nedodeljene.
+        $this->assertFalse($this->policy->release($this->agent, $this->ticket(['agent_id' => $this->agent->id, 'status' => 'resolved'])));
+    }
 }

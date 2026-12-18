@@ -22,13 +22,9 @@ class TicketController extends Controller
 
     public function index(Request $request): TicketCollection
     {
-        $user = $request->user();
-        $seesAll = $user->isAdmin() || $user->isAgent();
-
-        // Isto pravilo kao na webu: korisnik vidi samo svoje tikete, agent i admin sve.
-        $tickets = Ticket::query()
+        // Isto pravilo kao na webu (scope visibleTo): korisnik vidi samo svoje tikete, agent i admin sve.
+        $tickets = Ticket::visibleTo($request->user())
             ->with(self::RELATIONS)
-            ->when(! $seesAll, fn ($query) => $query->where('user_id', $user->id))
             ->latest()
             ->latest('id')
             ->get();

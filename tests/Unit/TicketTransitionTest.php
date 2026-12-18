@@ -40,6 +40,7 @@ final class TicketTransitionTest extends TestCase
             'in_progress -> resolved (agent rešio)' => ['in_progress', 'resolved'],
             'resolved -> closed (vlasnik potvrdio)' => ['resolved', 'closed'],
             'resolved -> in_progress (vraćeno u obradu)' => ['resolved', 'in_progress'],
+            'in_progress -> open (agent vratio u nedodeljene)' => ['in_progress', 'open'],
         ];
     }
 
@@ -51,7 +52,6 @@ final class TicketTransitionTest extends TestCase
             'open -> resolved (preskače obradu)' => ['open', 'resolved'],
             'open -> closed' => ['open', 'closed'],
             'in_progress -> closed (preskače potvrdu)' => ['in_progress', 'closed'],
-            'in_progress -> open' => ['in_progress', 'open'],
             'resolved -> open' => ['resolved', 'open'],
             'isti status open -> open' => ['open', 'open'],
             'nepoznat status' => ['open', 'deleted'],

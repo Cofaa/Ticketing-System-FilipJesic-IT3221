@@ -58,6 +58,15 @@ class TicketPolicy
     }
 
     /**
+     * Vraćanje u nedodeljene: dodeljeni agent (ili admin) dok je tiket u obradi.
+     * Drugi agent ne može da "otme" tuđi tiket ovim putem.
+     */
+    public function release(User $user, Ticket $ticket): bool
+    {
+        return $this->resolve($user, $ticket);
+    }
+
+    /**
      * Potvrda rešenja: samo vlasnik, kada je tiket rešen.
      */
     public function close(User $user, Ticket $ticket): bool

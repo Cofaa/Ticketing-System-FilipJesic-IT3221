@@ -179,6 +179,23 @@
                     </form>
                 @endcan
 
+                {{-- Agent ne može da reši tiket: vraća ga u "Nedodeljeni" da ga preuzme drugi agent --}}
+                @can('release', $ticket)
+                    <details class="group rounded-md border border-gray-200 px-4 py-3" @if ($errors->has('reason')) open @endif>
+                        <summary class="cursor-pointer text-sm font-medium text-gray-700 hover:text-gray-900">Ne mogu da rešim – vrati u Nedodeljene</summary>
+
+                        <form method="POST" action="{{ route('tickets.release', $ticket) }}" class="mt-3"
+                              onsubmit="return confirm('Vratiti tiket među nedodeljene? Biće uklonjen sa vaše liste.')">
+                            @csrf
+                            @method('PATCH')
+                            <x-input-label for="release_reason" value="Razlog (vidljiv u komentarima)" />
+                            <x-textarea-input id="release_reason" name="reason" class="mt-1.5 block w-full" required minlength="5" maxlength="1000" placeholder="Npr. potreban je deo koji nemamo, ili nije moja oblast…">{{ old('reason') }}</x-textarea-input>
+                            <x-input-error :messages="$errors->get('reason')" class="mt-2" />
+                            <x-secondary-button type="submit" class="mt-2 w-full">Vrati u Nedodeljene</x-secondary-button>
+                        </form>
+                    </details>
+                @endcan
+
                 {{-- UC3: vlasnik potvrđuje rešenje ili vraća tiket u obradu --}}
                 @can('close', $ticket)
                     <div class="rounded-md border border-green-200 bg-green-50 px-4 py-3">
