@@ -12,6 +12,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\WithFaker;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use JMac\Testing\Traits\AdditionalAssertions;
 use PHPUnit\Framework\Attributes\Test;
@@ -334,5 +335,128 @@ final class TicketControllerTest extends TestCase
         $ticket = Ticket::factory()->for($this->user)->create(['status' => 'in_progress']);
 
         $this->get(route('tickets.edit', $ticket))->assertForbidden();
+    }
+
+    // ---- UC2: dodela (admin) i preuzimanje (agent) ----
+
+    #[Test]
+    public function admin_assigns_agent_and_status_becomes_in_progress(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $agent = User::factory()->agent()->create();
+        $ticket = Ticket::factory()->create(['status' => 'open', 'agent_id' => null]);
+
+        $response = $this->actingAs($admin)->patch(route('tickets.assign', $ticket), [
+            'agent_id' => $agent->id,
+        ]);
+
+        $response->assertRedirect(route('tickets.show', $ticket));
+        $response->assertSessionHas('success');
+
+        $ticket->refresh();
+        $this->assertEquals($agent->id, $ticket->agent_id);
+        $this->assertEquals('in_progress', $ticket->status);
+    }
+
+    #[Test]
+    public function regular_user_gets_403_on_assign(): void
+    {
+        $agent = User::factory()->agent()->create();
+        $ticket = Ticket::factory()->for($this->user)->create(['status' => 'open', 'agent_id' => null]);
+
+        $response = $this->patch(route('tickets.assign', $ticket), ['agent_id' => $agent->id]);
+
+        $response->assertForbidden();
+        $this->assertNull($ticket->fresh()->agent_id);
+    }
+
+    #[Test]
+    public function assign_rejects_user_who_is_not_agent(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $ticket = Ticket::factory()->create(['status' => 'open', 'agent_id' => null]);
+
+        $response = $this->actingAs($admin)->patch(route('tickets.assign', $ticket), [
+            'agent_id' => $this->user->id, // obican korisnik, nije agent
+        ]);
+
+        $response->assertSessionHasErrors('agent_id');
+        $this->assertNull($ticket->fresh()->agent_id);
+    }
+
+    #[Test]
+    public function agent_claims_unassigned_ticket(): void
+    {
+        $agent = User::factory()->agent()->create();
+        $ticket = Ticket::factory()->create(['status' => 'open', 'agent_id' => null]);
+
+        $response = $this->actingAs($agent)->patch(route('tickets.claim', $ticket));
+
+        $response->assertRedirect(route('tickets.show', $ticket));
+        $response->assertSessionHas('success');
+
+        $ticket->refresh();
+        $this->assertEquals($agent->id, $ticket->agent_id);
+        $this->assertEquals('in_progress', $ticket->status);
+    }
+
+    #[Test]
+    public function other_agent_cannot_claim_already_claimed_ticket(): void
+    {
+        $firstAgent = User::factory()->agent()->create();
+        $secondAgent = User::factory()->agent()->create();
+        $ticket = Ticket::factory()->create(['status' => 'open', 'agent_id' => null]);
+
+        $this->actingAs($firstAgent)->patch(route('tickets.claim', $ticket));
+        $response = $this->actingAs($secondAgent)->patch(route('tickets.claim', $ticket));
+
+        $response->assertForbidden();
+        $this->assertEquals($firstAgent->id, $ticket->fresh()->agent_id);
+    }
+
+    #[Test]
+    public function claim_does_not_overwrite_agent_who_was_faster(): void
+    {
+        // Simulacija istovremenog klika: drugi agent je prošao policy proveru
+        // pre nego što je prvi upisao preuzimanje. Gate::before preskače
+        // policy, pa ostaje samo zaštita atomičnog UPDATE upita.
+        Gate::before(fn () => true);
+
+        $firstAgent = User::factory()->agent()->create();
+        $secondAgent = User::factory()->agent()->create();
+        $ticket = Ticket::factory()->create(['status' => 'in_progress', 'agent_id' => $firstAgent->id]);
+
+        $response = $this->actingAs($secondAgent)->patch(route('tickets.claim', $ticket));
+
+        $response->assertRedirect(route('tickets.show', $ticket));
+        $response->assertSessionHas('error');
+        $this->assertEquals($firstAgent->id, $ticket->fresh()->agent_id);
+    }
+
+    #[Test]
+    public function unassigned_filter_shows_only_tickets_without_agent_to_agent(): void
+    {
+        $agent = User::factory()->agent()->create();
+        $unassigned = Ticket::factory()->create(['status' => 'open', 'agent_id' => null]);
+        Ticket::factory()->create(['status' => 'in_progress', 'agent_id' => $agent->id]);
+
+        $this->actingAs($agent)
+            ->get(route('tickets.index', ['assignment' => 'unassigned']))
+            ->assertViewHas('tickets', fn ($tickets) => $tickets->pluck('id')->all() === [$unassigned->id]);
+    }
+
+    #[Test]
+    public function show_displays_claim_and_assign_buttons_by_role(): void
+    {
+        $ticket = Ticket::factory()->for($this->user)->create(['status' => 'open', 'agent_id' => null]);
+
+        $this->actingAs(User::factory()->agent()->create())->get(route('tickets.show', $ticket))
+            ->assertSee('Preuzmi tiket')->assertDontSee('Dodeli agenta');
+
+        $this->actingAs(User::factory()->admin()->create())->get(route('tickets.show', $ticket))
+            ->assertSee('Dodeli agenta')->assertDontSee('Preuzmi tiket');
+
+        $this->actingAs($this->user)->get(route('tickets.show', $ticket))
+            ->assertDontSee('Preuzmi tiket')->assertDontSee('Dodeli agenta');
     }
 }

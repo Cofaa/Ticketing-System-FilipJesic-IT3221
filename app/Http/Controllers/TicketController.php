@@ -7,10 +7,12 @@ use App\Http\Requests\TicketUpdateRequest;
 use App\Models\Category;
 use App\Models\Location;
 use App\Models\Ticket;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -32,6 +34,8 @@ class TicketController extends Controller
         $search = trim((string) $request->query('q', ''));
         $status = $request->query('status');
         $priority = $request->query('priority');
+        // "Nedodeljeni" (bez agenta) ima smisla samo za agenta i admina.
+        $unassigned = $seesAll && $request->query('assignment') === 'unassigned';
 
         $tickets = (clone $visible)
             ->with('category')
@@ -49,6 +53,7 @@ class TicketController extends Controller
             })
             ->when(array_key_exists((string) $status, Ticket::STATUSES), fn ($query) => $query->where('status', $status))
             ->when(array_key_exists((string) $priority, Ticket::PRIORITIES), fn ($query) => $query->where('priority', $priority))
+            ->when($unassigned, fn ($query) => $query->whereNull('agent_id'))
             ->latest()
             ->latest('id')
             ->get();
@@ -58,7 +63,12 @@ class TicketController extends Controller
             'counts' => $counts,
             'total' => $counts->sum(),
             'seesAll' => $seesAll,
-            'filters' => ['q' => $search, 'status' => $status, 'priority' => $priority],
+            'filters' => [
+                'q' => $search,
+                'status' => $status,
+                'priority' => $priority,
+                'assignment' => $unassigned ? 'unassigned' : null,
+            ],
         ]);
     }
 
@@ -99,6 +109,10 @@ class TicketController extends Controller
 
         return view('ticket.show', [
             'ticket' => $ticket,
+            // Lista agenata treba samo onome ko sme da dodeljuje (admin).
+            'agents' => Gate::allows('assign', $ticket)
+                ? User::where('role', User::ROLE_AGENT)->orderBy('name')->get()
+                : collect(),
         ]);
     }
 
@@ -109,6 +123,58 @@ class TicketController extends Controller
         abort_unless($ticket->attachment_path && Storage::exists($ticket->attachment_path), 404);
 
         return Storage::response($ticket->attachment_path);
+    }
+
+    /**
+     * UC2: admin dodeljuje tiket agentu.
+     */
+    public function assign(Request $request, Ticket $ticket): RedirectResponse
+    {
+        Gate::authorize('assign', $ticket);
+
+        $validated = $request->validate([
+            // Mora postojati korisnik sa tim id-jem i to baš sa ulogom agent.
+            'agent_id' => ['required', 'integer', Rule::exists('users', 'id')->where('role', User::ROLE_AGENT)],
+        ], [], ['agent_id' => 'agent']);
+
+        $ticket->update([
+            'agent_id' => $validated['agent_id'],
+            'status' => 'in_progress',
+        ]);
+
+        $agentName = User::whereKey($validated['agent_id'])->value('name');
+
+        return redirect()
+            ->route('tickets.show', $ticket)
+            ->with('success', "Tiket je dodeljen agentu {$agentName}.");
+    }
+
+    /**
+     * UC2: agent sam preuzima nedodeljen otvoren tiket.
+     */
+    public function claim(Request $request, Ticket $ticket): RedirectResponse
+    {
+        Gate::authorize('claim', $ticket);
+
+        // Atomično: uslov i izmena su jedan UPDATE upit, pa od dva agenta
+        // koji kliknu u isto vreme samo jedan može da "pobedi".
+        $updated = Ticket::whereKey($ticket->id)
+            ->whereNull('agent_id')
+            ->where('status', 'open')
+            ->update([
+                'agent_id' => $request->user()->id,
+                'status' => 'in_progress',
+            ]);
+
+        if ($updated === 0) {
+            return redirect()
+                ->route('tickets.show', $ticket)
+                ->with('error', 'Tiket je u međuvremenu preuzeo drugi agent.');
+        }
+
+        return redirect()
+            ->route('tickets.show', $ticket)
+            ->with('success', 'Preuzeli ste tiket. Status je sada „U obradi”.');
     }
 
     public function edit(Request $request, Ticket $ticket): View
