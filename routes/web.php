@@ -25,6 +25,8 @@ Route::middleware('auth')->group(function () {
     Route::resource('locations', LocationController::class)->middleware('can:admin');
     Route::resource('tickets', TicketController::class);
     Route::get('tickets/{ticket}/attachment', [TicketController::class, 'attachment'])->name('tickets.attachment');
+    Route::patch('tickets/{ticket}/assign', [TicketController::class, 'assign'])->name('tickets.assign');
+    Route::patch('tickets/{ticket}/claim', [TicketController::class, 'claim'])->name('tickets.claim');
     Route::resource('comments', CommentController::class)->only('store', 'destroy');
 });
 

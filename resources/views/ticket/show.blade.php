@@ -33,6 +33,19 @@
             </div>
         @endif
 
+        @if (session('success'))
+            <div class="flex items-center gap-3 px-4 py-3 rounded-lg border border-emerald-200 bg-emerald-50" role="status">
+                <img src="{{ asset('images/icons/uspeh.svg') }}" alt="" width="20" height="20" class="size-5 shrink-0">
+                <p class="text-sm font-semibold text-emerald-800">{{ session('success') }}</p>
+            </div>
+        @endif
+
+        @if (session('error'))
+            <div class="px-4 py-3 rounded-lg border border-red-200 bg-red-50" role="alert">
+                <p class="text-sm font-semibold text-red-800">{{ session('error') }}</p>
+            </div>
+        @endif
+
         <a href="{{ route('tickets.index') }}" class="inline-flex items-center gap-1.5 text-sm font-medium text-indigo-600 hover:text-indigo-800">
             <img src="{{ asset('images/icons/nazad.svg') }}" alt="" width="16" height="16" class="size-4">
             Nazad na {{ auth()->user()->isAdmin() || auth()->user()->isAgent() ? 'sve' : 'moje' }} tikete
@@ -128,6 +141,34 @@
                         <dd class="font-medium text-gray-900 text-right">{{ $ticket->agent?->name ?? 'Nije još dodeljeno' }}</dd>
                     </div>
                 </dl>
+
+                {{-- UC2: agent preuzima nedodeljen tiket --}}
+                @can('claim', $ticket)
+                    <form method="POST" action="{{ route('tickets.claim', $ticket) }}">
+                        @csrf
+                        @method('PATCH')
+                        <x-primary-button class="w-full">Preuzmi tiket</x-primary-button>
+                    </form>
+                @endcan
+
+                {{-- UC2: admin dodeljuje tiket agentu --}}
+                @can('assign', $ticket)
+                    <form method="POST" action="{{ route('tickets.assign', $ticket) }}">
+                        @csrf
+                        @method('PATCH')
+                        <x-input-label for="agent_id" :value="$ticket->agent ? 'Promeni agenta' : 'Dodeli agenta'" />
+                        <div class="mt-1.5 flex gap-2">
+                            <x-select-input id="agent_id" name="agent_id" class="block w-full min-w-0" required>
+                                <option value="" disabled @selected(! old('agent_id', $ticket->agent_id))>Izaberite agenta…</option>
+                                @foreach ($agents as $agent)
+                                    <option value="{{ $agent->id }}" @selected(old('agent_id', $ticket->agent_id) == $agent->id)>{{ $agent->name }}</option>
+                                @endforeach
+                            </x-select-input>
+                            <x-primary-button class="shrink-0">Dodeli</x-primary-button>
+                        </div>
+                        <x-input-error :messages="$errors->get('agent_id')" class="mt-2" />
+                    </form>
+                @endcan
 
                 <div class="h-px bg-gray-200"></div>
 

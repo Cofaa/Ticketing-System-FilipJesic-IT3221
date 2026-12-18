@@ -62,6 +62,16 @@
                         @endforeach
                     </x-select-input>
                 </div>
+
+                @if ($seesAll)
+                    <div class="sm:w-[200px]">
+                        <x-input-label for="assignment" value="Dodela" />
+                        <x-select-input id="assignment" name="assignment" class="mt-1.5 block w-full" onchange="this.form.submit()">
+                            <option value="">Svi tiketi</option>
+                            <option value="unassigned" @selected($filters['assignment'] === 'unassigned')>Nedodeljeni</option>
+                        </x-select-input>
+                    </div>
+                @endif
             </form>
 
             <div class="overflow-x-auto">
