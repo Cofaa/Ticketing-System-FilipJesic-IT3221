@@ -343,8 +343,11 @@ class TicketController extends Controller
     {
         Gate::authorize('delete', $ticket);
 
-        $ticket->delete();
+        // Komentari i tiket se brišu zajedno: ili sve, ili ništa (vidi Ticket::booted).
+        DB::transaction(fn () => $ticket->delete());
 
-        return redirect()->route('tickets.index');
+        return redirect()
+            ->route('tickets.index')
+            ->with('success', "Tiket {$ticket->number} je obrisan.");
     }
 }

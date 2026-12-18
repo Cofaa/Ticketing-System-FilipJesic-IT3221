@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\TicketController;
 use App\Http\Requests\Api\TicketStoreRequest;
 use App\Http\Requests\Api\TicketUpdateRequest;
 use App\Models\Category;
+use App\Models\Comment;
 use App\Models\Location;
 use App\Models\Ticket;
 use App\Models\User;
@@ -261,5 +262,18 @@ final class TicketControllerTest extends TestCase
 
         $this->deleteJson("/api/tickets/{$ticket->id}")->assertNoContent();
         $this->assertModelMissing($ticket);
+    }
+
+    #[Test]
+    public function admin_deletes_ticket_with_comments_and_gets_204(): void
+    {
+        $ticket = Ticket::factory()->create();
+        $comment = Comment::factory()->create(['ticket_id' => $ticket->id]);
+        Sanctum::actingAs(User::factory()->admin()->create());
+
+        $this->deleteJson("/api/tickets/{$ticket->id}")->assertNoContent();
+
+        $this->assertModelMissing($ticket);
+        $this->assertModelMissing($comment);
     }
 }
