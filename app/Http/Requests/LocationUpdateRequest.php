@@ -22,7 +22,20 @@ class LocationUpdateRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:100'],
             'building' => ['required', 'string', 'max:100'],
-            'floor' => ['nullable', 'integer'],
+            // Sprat je opcioni ceo broj; granice štite smallInteger kolonu od besmislenih vrednosti.
+            'floor' => ['nullable', 'integer', 'between:-10,200'],
+        ];
+    }
+
+    /**
+     * Nazivi polja u porukama o greškama.
+     */
+    public function attributes(): array
+    {
+        return [
+            'name' => 'naziv',
+            'building' => 'zgrada',
+            'floor' => 'sprat',
         ];
     }
 }
