@@ -5,11 +5,14 @@ use App\Http\Controllers\CommentController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\TicketController;
+use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
+// Početna: gost ide na prijavu, prijavljeni na listu tiketa.
+// auth middleware sam preusmerava gosta na route('login').
 Route::get('/', function () {
-    return view('welcome');
-});
+    return redirect()->route('tickets.index');
+})->middleware('auth')->name('home');
 
 // Posle prijave Breeze vodi na "dashboard"; početna strana portala su "Moji tiketi".
 Route::get('/dashboard', function () {
@@ -23,6 +26,7 @@ Route::middleware('auth')->group(function () {
 
     Route::resource('categories', CategoryController::class)->middleware('can:admin');
     Route::resource('locations', LocationController::class)->middleware('can:admin');
+    Route::resource('users', UserController::class)->except('show')->middleware('can:admin');
     Route::resource('tickets', TicketController::class);
     Route::get('tickets/{ticket}/attachment', [TicketController::class, 'attachment'])->name('tickets.attachment');
     Route::patch('tickets/{ticket}/assign', [TicketController::class, 'assign'])->name('tickets.assign');

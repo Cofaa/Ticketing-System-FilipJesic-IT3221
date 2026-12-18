@@ -26,6 +26,15 @@ class User extends Authenticatable
     public const ROLE_ADMIN = 'admin';
 
     /**
+     * Uloge i nazivi za prikaz (forma i lista korisnika).
+     */
+    public const ROLES = [
+        self::ROLE_USER => 'Korisnik',
+        self::ROLE_AGENT => 'Agent',
+        self::ROLE_ADMIN => 'Administrator',
+    ];
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
