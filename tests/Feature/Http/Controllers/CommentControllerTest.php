@@ -80,12 +80,32 @@ final class CommentControllerTest extends TestCase
     #[Test]
     public function destroy_deletes_and_redirects(): void
     {
-        $comment = Comment::factory()->create();
+        $comment = Comment::factory()->for($this->user)->create();
 
         $response = $this->delete(route('comments.destroy', $comment));
 
         $response->assertRedirect(route('tickets.show', $comment->ticket_id));
 
+        $this->assertModelMissing($comment);
+    }
+
+    #[Test]
+    public function destroy_is_forbidden_for_other_users_comment(): void
+    {
+        $comment = Comment::factory()->create();
+
+        $this->delete(route('comments.destroy', $comment))->assertForbidden();
+        $this->assertModelExists($comment);
+    }
+
+    #[Test]
+    public function admin_can_delete_any_comment(): void
+    {
+        $comment = Comment::factory()->create();
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->delete(route('comments.destroy', $comment))
+            ->assertRedirect(route('tickets.show', $comment->ticket_id));
         $this->assertModelMissing($comment);
     }
 }

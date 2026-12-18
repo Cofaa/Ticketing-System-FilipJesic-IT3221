@@ -21,8 +21,8 @@ Route::middleware('auth')->group(function () {
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
-    Route::resource('categories', CategoryController::class);
-    Route::resource('locations', LocationController::class);
+    Route::resource('categories', CategoryController::class)->middleware('can:admin');
+    Route::resource('locations', LocationController::class)->middleware('can:admin');
     Route::resource('tickets', TicketController::class);
     Route::get('tickets/{ticket}/attachment', [TicketController::class, 'attachment'])->name('tickets.attachment');
     Route::resource('comments', CommentController::class)->only('store', 'destroy');

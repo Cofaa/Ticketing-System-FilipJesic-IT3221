@@ -239,7 +239,7 @@ final class TicketControllerTest extends TestCase
     #[Test]
     public function edit_displays_view(): void
     {
-        $ticket = Ticket::factory()->create();
+        $ticket = Ticket::factory()->for($this->user)->create(['status' => 'open']);
 
         $response = $this->get(route('tickets.edit', $ticket));
 
@@ -261,6 +261,7 @@ final class TicketControllerTest extends TestCase
     #[Test]
     public function update_redirects(): void
     {
+        $this->actingAs(User::factory()->admin()->create());
         $ticket = Ticket::factory()->create();
         $title = fake()->sentence(4);
         $description = fake()->text();
@@ -297,6 +298,7 @@ final class TicketControllerTest extends TestCase
     #[Test]
     public function destroy_deletes_and_redirects(): void
     {
+        $this->actingAs(User::factory()->admin()->create());
         $ticket = Ticket::factory()->create();
 
         $response = $this->delete(route('tickets.destroy', $ticket));
@@ -304,5 +306,33 @@ final class TicketControllerTest extends TestCase
         $response->assertRedirect(route('tickets.index'));
 
         $this->assertModelMissing($ticket);
+    }
+
+    #[Test]
+    public function regular_user_gets_403_when_deleting_other_users_ticket(): void
+    {
+        $ticket = Ticket::factory()->create();
+
+        $response = $this->delete(route('tickets.destroy', $ticket));
+
+        $response->assertForbidden();
+        $this->assertModelExists($ticket);
+    }
+
+    #[Test]
+    public function owner_cannot_delete_own_ticket(): void
+    {
+        $ticket = Ticket::factory()->for($this->user)->create(['status' => 'open']);
+
+        $this->delete(route('tickets.destroy', $ticket))->assertForbidden();
+        $this->assertModelExists($ticket);
+    }
+
+    #[Test]
+    public function owner_cannot_edit_ticket_once_in_progress(): void
+    {
+        $ticket = Ticket::factory()->for($this->user)->create(['status' => 'in_progress']);
+
+        $this->get(route('tickets.edit', $ticket))->assertForbidden();
     }
 }

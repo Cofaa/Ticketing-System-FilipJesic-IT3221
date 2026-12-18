@@ -30,6 +30,8 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
+            // Isto kao default u bazi; bez ovoga make() (bez upisa) daje role = null.
+            'role' => User::ROLE_USER,
         ];
     }
 

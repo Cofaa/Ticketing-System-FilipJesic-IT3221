@@ -113,6 +113,8 @@ class TicketController extends Controller
 
     public function edit(Request $request, Ticket $ticket): View
     {
+        Gate::authorize('update', $ticket);
+
         return view('ticket.edit', [
             'ticket' => $ticket,
         ]);
@@ -120,6 +122,8 @@ class TicketController extends Controller
 
     public function update(TicketUpdateRequest $request, Ticket $ticket): RedirectResponse
     {
+        Gate::authorize('update', $ticket);
+
         $ticket->update($request->validated());
 
         $request->session()->flash('ticket.id', $ticket->id);
@@ -129,6 +133,8 @@ class TicketController extends Controller
 
     public function destroy(Request $request, Ticket $ticket): RedirectResponse
     {
+        Gate::authorize('delete', $ticket);
+
         $ticket->delete();
 
         return redirect()->route('tickets.index');
