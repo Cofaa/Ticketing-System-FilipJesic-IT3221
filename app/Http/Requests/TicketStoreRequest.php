@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Ticket;
+use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -19,12 +20,22 @@ class TicketStoreRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * Status i prijavilac se ne šalju iz forme: kontroler ih postavlja sam
-     * (status je "open", prijavilac je prijavljeni korisnik).
+     * Status se ne šalje iz forme: kontroler ga postavlja sam.
+     *
+     * user_id (prijavilac):
+     *  - agent otvara tiket u ime korisnika (npr. korisnik je javio telefonom),
+     *    pa mora da izabere postojećeg korisnika sa ulogom "user";
+     *  - svi ostali ne smeju da ga pošalju (prohibited): prijavilac je uvek
+     *    onaj ko je prijavljen, pa niko ne može da prijavi kvar u tuđe ime.
      */
     public function rules(): array
     {
+        $userRule = $this->user()->isAgent()
+            ? ['required', 'integer', Rule::exists('users', 'id')->where('role', User::ROLE_USER)]
+            : ['prohibited'];
+
         return [
+            'user_id' => $userRule,
             'title' => ['required', 'string', 'max:255'],
             'description' => ['required', 'string'],
             'priority' => ['required', Rule::in(array_keys(Ticket::PRIORITIES))],
@@ -40,6 +51,7 @@ class TicketStoreRequest extends FormRequest
     public function attributes(): array
     {
         return [
+            'user_id' => 'korisnik koji prijavljuje kvar',
             'title' => 'naslov',
             'description' => 'opis problema',
             'priority' => 'prioritet',

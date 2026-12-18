@@ -11,9 +11,25 @@
               class="max-w-3xl mx-auto bg-white rounded-lg shadow px-8 py-7 flex flex-col gap-[18px]">
             @csrf
 
+            {{-- Agent otvara tiket u ime korisnika (npr. prijava telefonom).
+                 Ovo je samo pomoć u formi: pravo pravilo je u TicketStoreRequest. --}}
+            @if (auth()->user()->isAgent())
+                <div class="rounded-md border border-indigo-100 bg-indigo-50/60 px-4 py-3.5">
+                    <x-input-label for="user_id" value="Korisnik koji prijavljuje kvar *" />
+                    <x-select-input id="user_id" name="user_id" class="mt-1.5 block w-full" required autofocus>
+                        <option value="" disabled @selected(! old('user_id'))>Izaberite korisnika…</option>
+                        @foreach ($reporters as $reporter)
+                            <option value="{{ $reporter->id }}" @selected(old('user_id') == $reporter->id)>{{ $reporter->name }} – {{ $reporter->email }}</option>
+                        @endforeach
+                    </x-select-input>
+                    <p class="mt-1.5 text-xs text-gray-600">Tiket se otvara u ime ovog korisnika i odmah se dodeljuje vama.</p>
+                    <x-input-error :messages="$errors->get('user_id')" class="mt-2" />
+                </div>
+            @endif
+
             <div>
                 <x-input-label for="title" value="Naslov *" />
-                <x-text-input id="title" name="title" type="text" class="mt-1.5 block w-full" :value="old('title')" required autofocus maxlength="255" />
+                <x-text-input id="title" name="title" type="text" class="mt-1.5 block w-full" :value="old('title')" required :autofocus="! auth()->user()->isAgent()" maxlength="255" />
                 <x-input-error :messages="$errors->get('title')" class="mt-2" />
             </div>
 
