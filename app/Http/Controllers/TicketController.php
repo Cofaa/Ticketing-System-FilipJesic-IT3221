@@ -78,6 +78,11 @@ class TicketController extends Controller
         return view('ticket.create', [
             'categories' => Category::orderBy('name')->get(),
             'locations' => Location::orderBy('name')->get(),
+            // Lista korisnika treba samo agentu (otvara tiket u ime korisnika);
+            // ostalima je ne šaljemo, da se imena i email adrese ne bi otkrivale.
+            'reporters' => $request->user()->isAgent()
+                ? User::where('role', User::ROLE_USER)->orderBy('name')->get(['id', 'name', 'email'])
+                : collect(),
         ]);
     }
 
@@ -90,9 +95,27 @@ class TicketController extends Controller
             $data['attachment_path'] = $request->file('attachment')->store('attachments');
         }
 
+        $user = $request->user();
+
+        if ($user->isAgent()) {
+            // Agent otvara tiket u ime korisnika: prijavilac je izabrani korisnik
+            // (proveren u TicketStoreRequest), a agent ga odmah preuzima.
+            $ticket = Ticket::create([
+                ...$data,
+                'agent_id' => $user->id,
+                'status' => 'in_progress',
+            ]);
+
+            $request->session()->flash('ticket.id', $ticket->id);
+
+            return redirect()
+                ->route('tickets.show', $ticket)
+                ->with('success', "Tiket je otvoren za korisnika {$ticket->user->name} i dodeljen vama.");
+        }
+
         $ticket = Ticket::create([
             ...$data,
-            'user_id' => $request->user()->id,
+            'user_id' => $user->id,
             'status' => 'open',
         ]);
 

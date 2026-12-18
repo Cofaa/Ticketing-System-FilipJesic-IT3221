@@ -146,16 +146,13 @@ final class TicketControllerTest extends TestCase
     }
 
     #[Test]
-    public function store_ignores_status_and_user_from_form(): void
+    public function store_ignores_status_from_form(): void
     {
-        $otherUser = User::factory()->create();
-
         $this->post(route('tickets.store'), [
             'title' => 'Pokušaj podmetanja',
             'description' => 'Opis',
             'priority' => 'low',
             'status' => 'closed',
-            'user_id' => $otherUser->id,
             'category_id' => Category::factory()->create()->id,
             'location_id' => Location::factory()->create()->id,
         ]);
@@ -827,5 +824,112 @@ final class TicketControllerTest extends TestCase
         $this->actingAs($agent)->get(route('tickets.show', $ticket))->assertSee('Vrati u Nedodeljene');
         $this->actingAs(User::factory()->agent()->create())->get(route('tickets.show', $ticket))->assertDontSee('Vrati u Nedodeljene');
         $this->actingAs($this->user)->get(route('tickets.show', $ticket))->assertDontSee('Vrati u Nedodeljene');
+    }
+
+    // ---- Agent otvara tiket u ime korisnika ----
+
+    /**
+     * Ispravni podaci za novi tiket, uz dodatna polja.
+     */
+    private function ticketPayload(array $extra = []): array
+    {
+        return [
+            'title' => 'Ne radi projektor u sali 3',
+            'description' => 'Korisnik je javio telefonom.',
+            'priority' => 'high',
+            'category_id' => Category::factory()->create()->id,
+            'location_id' => Location::factory()->create()->id,
+            ...$extra,
+        ];
+    }
+
+    #[Test]
+    public function agent_opens_ticket_on_behalf_of_user(): void
+    {
+        $agent = User::factory()->agent()->create();
+        $reporter = User::factory()->create(['name' => 'Ana Anić']);
+
+        $response = $this->actingAs($agent)->post(route('tickets.store'), $this->ticketPayload(['user_id' => $reporter->id]));
+
+        $ticket = Ticket::sole();
+        $response->assertRedirect(route('tickets.show', $ticket));
+        $response->assertSessionHas('success', 'Tiket je otvoren za korisnika Ana Anić i dodeljen vama.');
+        $this->assertSame($reporter->id, $ticket->user_id);
+        $this->assertSame($agent->id, $ticket->agent_id);
+        $this->assertSame('in_progress', $ticket->status);
+
+        // U detaljima se vidi ko je prijavio kvar i kome je dodeljen.
+        $this->actingAs($agent)->get(route('tickets.show', $ticket))
+            ->assertSeeInOrder(['Prijavio/la', 'Ana Anić', 'Dodeljeno', $agent->name]);
+    }
+
+    #[Test]
+    public function agent_without_user_id_gets_validation_error(): void
+    {
+        $this->actingAs(User::factory()->agent()->create())
+            ->post(route('tickets.store'), $this->ticketPayload())
+            ->assertSessionHasErrors('user_id');
+
+        $this->assertDatabaseCount('tickets', 0);
+    }
+
+    #[Test]
+    public function agent_cannot_choose_agent_admin_or_missing_user_as_reporter(): void
+    {
+        $agent = User::factory()->agent()->create();
+        $this->actingAs($agent);
+
+        foreach ([$agent->id, User::factory()->agent()->create()->id, User::factory()->admin()->create()->id, 99999] as $userId) {
+            $this->post(route('tickets.store'), $this->ticketPayload(['user_id' => $userId]))
+                ->assertSessionHasErrors('user_id');
+        }
+
+        $this->assertDatabaseCount('tickets', 0);
+    }
+
+    #[Test]
+    public function regular_user_and_admin_cannot_send_user_id(): void
+    {
+        $otherUser = User::factory()->create();
+
+        $this->post(route('tickets.store'), $this->ticketPayload(['user_id' => $otherUser->id]))
+            ->assertSessionHasErrors('user_id');
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->post(route('tickets.store'), $this->ticketPayload(['user_id' => $otherUser->id]))
+            ->assertSessionHasErrors('user_id');
+
+        $this->assertDatabaseCount('tickets', 0);
+    }
+
+    #[Test]
+    public function user_sees_ticket_opened_by_agent_in_my_tickets(): void
+    {
+        $agent = User::factory()->agent()->create();
+        $this->actingAs($agent)->post(route('tickets.store'), $this->ticketPayload(['user_id' => $this->user->id]));
+        $ticket = Ticket::sole();
+
+        $response = $this->actingAs($this->user)->get(route('tickets.index'));
+
+        $response->assertViewHas('view', 'mine');
+        $this->assertSame([$ticket->id], $this->listedIds($response));
+        $this->get(route('tickets.show', $ticket))->assertOk();
+    }
+
+    #[Test]
+    public function reporter_list_is_shown_only_to_agent(): void
+    {
+        $reporter = User::factory()->create(['name' => 'Ana Anić', 'email' => 'ana@helpdesk.test']);
+        $otherAgent = User::factory()->agent()->create(['email' => 'drugi.agent@helpdesk.test']);
+
+        $this->actingAs(User::factory()->agent()->create())->get(route('tickets.create'))
+            ->assertSee('Korisnik koji prijavljuje kvar')
+            ->assertSee('Ana Anić – ana@helpdesk.test')
+            ->assertDontSee($otherAgent->email);
+
+        $this->actingAs($this->user)->get(route('tickets.create'))
+            ->assertDontSee('Korisnik koji prijavljuje kvar')
+            ->assertDontSee('ana@helpdesk.test')
+            ->assertViewHas('reporters', fn ($reporters) => $reporters->isEmpty());
     }
 }
