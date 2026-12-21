@@ -325,6 +325,8 @@ class TicketController extends Controller
 
         return view('ticket.edit', [
             'ticket' => $ticket,
+            'categories' => Category::orderBy('name')->get(),
+            'locations' => Location::orderBy('name')->get(),
         ]);
     }
 
@@ -334,17 +336,20 @@ class TicketController extends Controller
 
         $ticket->update($request->validated());
 
-        $request->session()->flash('ticket.id', $ticket->id);
-
-        return redirect()->route('tickets.index');
+        return redirect()
+            ->route('tickets.show', $ticket)
+            ->with('success', 'Izmene su sačuvane.');
     }
 
     public function destroy(Request $request, Ticket $ticket): RedirectResponse
     {
         Gate::authorize('delete', $ticket);
 
-        $ticket->delete();
+        // Komentari i tiket se brišu zajedno: ili sve, ili ništa (vidi Ticket::booted).
+        DB::transaction(fn () => $ticket->delete());
 
-        return redirect()->route('tickets.index');
+        return redirect()
+            ->route('tickets.index')
+            ->with('success', "Tiket {$ticket->number} je obrisan.");
     }
 }

@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class Ticket extends Model
 {
@@ -80,6 +82,28 @@ class Ticket extends Model
             'category_id' => 'integer',
             'location_id' => 'integer',
         ];
+    }
+
+    /**
+     * Pri brisanju tiketa brišu se i njegovi komentari i priloženi fajl.
+     *
+     * comments.ticket_id je strani ključ bez "cascade", pa baza ne dozvoljava
+     * brisanje tiketa koji ima komentare. Brisanje je ovde, u modelu, da bi
+     * važilo svuda (web, API, tinker), a ne samo u jednom kontroleru.
+     */
+    protected static function booted(): void
+    {
+        static::deleting(function (Ticket $ticket) {
+            $ticket->comments()->delete();
+        });
+
+        static::deleted(function (Ticket $ticket) {
+            if ($ticket->attachment_path) {
+                // Fajl se briše tek kada transakcija uspe: ako baza vrati
+                // brisanje (rollback), tiket mora i dalje da ima svoj prilog.
+                DB::afterCommit(fn () => Storage::delete($ticket->attachment_path));
+            }
+        });
     }
 
     public function comments(): HasMany

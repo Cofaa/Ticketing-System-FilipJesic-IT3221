@@ -56,6 +56,23 @@
             <h1 class="text-xl font-semibold text-gray-800">{{ $ticket->title }}</h1>
             <x-badge :value="$ticket->status" />
             <x-badge :value="$ticket->priority" />
+
+            <div class="ms-auto flex items-center gap-2">
+                {{-- Vlasnik dok tiket niko nije preuzeo, ili admin (TicketPolicy::update) --}}
+                @can('update', $ticket)
+                    <x-secondary-button :href="route('tickets.edit', $ticket)">Izmeni</x-secondary-button>
+                @endcan
+
+                {{-- Samo admin (TicketPolicy::delete); brišu se i komentari i prilog --}}
+                @can('delete', $ticket)
+                    <form method="POST" action="{{ route('tickets.destroy', $ticket) }}"
+                          onsubmit="return confirm('Obrisati tiket {{ $ticket->number }} zajedno sa komentarima? Ovo ne može da se poništi.')">
+                        @csrf
+                        @method('DELETE')
+                        <x-danger-button>Obriši</x-danger-button>
+                    </form>
+                @endcan
+            </div>
         </div>
 
         <div class="flex flex-col lg:flex-row items-start gap-6">
@@ -87,6 +104,16 @@
                                 <span class="text-xs text-gray-400">{{ $comment->created_at?->format('d.m.Y. H:i') }}</span>
                             </div>
                             <p class="mt-1 text-sm leading-[22px] text-gray-700 whitespace-pre-line">{{ $comment->body }}</p>
+
+                            {{-- Autor komentara ili admin (CommentPolicy::delete) --}}
+                            @can('delete', $comment)
+                                <form method="POST" action="{{ route('comments.destroy', $comment) }}" class="mt-1"
+                                      onsubmit="return confirm('Obrisati ovaj komentar?')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="text-xs font-medium text-red-600 hover:text-red-800">Obriši komentar</button>
+                                </form>
+                            @endcan
                         </div>
                     @empty
                         <p class="mt-3.5 text-sm text-gray-500">Još nema komentara. Tehničar će ovde ostaviti odgovor.</p>
