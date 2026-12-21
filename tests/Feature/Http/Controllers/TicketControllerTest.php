@@ -6,12 +6,14 @@ use App\Http\Controllers\TicketController;
 use App\Http\Requests\TicketStoreRequest;
 use App\Http\Requests\TicketUpdateRequest;
 use App\Models\Category;
+use App\Models\Comment;
 use App\Models\Location;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\WithFaker;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use JMac\Testing\Traits\AdditionalAssertions;
@@ -931,5 +933,51 @@ final class TicketControllerTest extends TestCase
             ->assertDontSee('Korisnik koji prijavljuje kvar')
             ->assertDontSee('ana@helpdesk.test')
             ->assertViewHas('reporters', fn ($reporters) => $reporters->isEmpty());
+    }
+
+    // ---- Brisanje tiketa sa komentarima i prilogom ----
+
+    #[Test]
+    public function admin_deletes_ticket_with_comments_and_attachment(): void
+    {
+        Storage::fake();
+        Storage::put('attachments/kvar.jpg', 'slika');
+        $ticket = Ticket::factory()->create(['attachment_path' => 'attachments/kvar.jpg']);
+        $comments = Comment::factory()->count(2)->create(['ticket_id' => $ticket->id]);
+        $otherComment = Comment::factory()->create();
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->delete(route('tickets.destroy', $ticket))
+            ->assertRedirect(route('tickets.index'))
+            ->assertSessionHas('success');
+
+        $this->assertModelMissing($ticket);
+        $comments->each(fn ($comment) => $this->assertModelMissing($comment));
+        Storage::assertMissing('attachments/kvar.jpg');
+        // Komentari drugih tiketa ostaju.
+        $this->assertModelExists($otherComment);
+    }
+
+    #[Test]
+    public function failed_ticket_delete_keeps_comments_and_attachment(): void
+    {
+        Storage::fake();
+        Storage::put('attachments/kvar.jpg', 'slika');
+        $ticket = Ticket::factory()->create(['attachment_path' => 'attachments/kvar.jpg']);
+        $comment = Comment::factory()->create(['ticket_id' => $ticket->id]);
+
+        // Simulira grešku baze posle brisanja komentara: transakcija mora sve da vrati.
+        Ticket::deleted(fn () => throw new \RuntimeException('Greška baze'));
+
+        try {
+            DB::transaction(fn () => $ticket->delete());
+            $this->fail('Očekivan je izuzetak.');
+        } catch (\RuntimeException) {
+            // očekivano
+        }
+
+        $this->assertModelExists($ticket);
+        $this->assertModelExists($comment);
+        Storage::assertExists('attachments/kvar.jpg');
     }
 }
