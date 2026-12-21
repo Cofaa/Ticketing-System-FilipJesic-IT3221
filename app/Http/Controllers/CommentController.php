@@ -34,6 +34,8 @@ class CommentController extends Controller
 
         $comment->delete();
 
-        return redirect()->route('tickets.show', $comment->ticket_id);
+        return redirect()
+            ->route('tickets.show', $comment->ticket_id)
+            ->with('success', 'Komentar je obrisan.');
     }
 }

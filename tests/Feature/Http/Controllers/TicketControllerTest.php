@@ -255,8 +255,6 @@ final class TicketControllerTest extends TestCase
         $title = fake()->sentence(4);
         $description = fake()->text();
         $priority = fake()->randomElement(['low', 'medium', 'high']);
-        $status = fake()->randomElement(['open', 'in_progress', 'resolved', 'closed']);
-        $user = User::factory()->create();
         $category = Category::factory()->create();
         $location = Location::factory()->create();
 
@@ -264,24 +262,91 @@ final class TicketControllerTest extends TestCase
             'title' => $title,
             'description' => $description,
             'priority' => $priority,
-            'status' => $status,
-            'user_id' => $user->id,
             'category_id' => $category->id,
             'location_id' => $location->id,
         ]);
 
         $ticket->refresh();
 
-        $response->assertRedirect(route('tickets.index'));
-        $response->assertSessionHas('ticket.id', $ticket->id);
+        $response->assertRedirect(route('tickets.show', $ticket));
+        $response->assertSessionHas('success');
 
         $this->assertEquals($title, $ticket->title);
         $this->assertEquals($description, $ticket->description);
         $this->assertEquals($priority, $ticket->priority);
-        $this->assertEquals($status, $ticket->status);
-        $this->assertEquals($user->id, $ticket->user_id);
         $this->assertEquals($category->id, $ticket->category_id);
         $this->assertEquals($location->id, $ticket->location_id);
+    }
+
+    #[Test]
+    public function update_ignores_status_reporter_and_agent_from_form(): void
+    {
+        // Vlasnik ne sme kroz formu za izmenu da zatvori tiket, preda ga drugom
+        // korisniku ili sam sebi "dodeli" agenta – status ide samo kroz akcije.
+        $ticket = Ticket::factory()->for($this->user)->create(['status' => 'open', 'agent_id' => null]);
+        $otherUser = User::factory()->create();
+        $agent = User::factory()->agent()->create();
+
+        $this->put(route('tickets.update', $ticket), [
+            'title' => 'Novi naslov',
+            'description' => 'Novi opis',
+            'priority' => 'high',
+            'category_id' => $ticket->category_id,
+            'location_id' => $ticket->location_id,
+            'status' => 'closed',
+            'user_id' => $otherUser->id,
+            'agent_id' => $agent->id,
+        ])->assertRedirect(route('tickets.show', $ticket));
+
+        $ticket->refresh();
+
+        $this->assertSame('Novi naslov', $ticket->title);
+        $this->assertSame('open', $ticket->status);
+        $this->assertSame($this->user->id, $ticket->user_id);
+        $this->assertNull($ticket->agent_id);
+    }
+
+    #[Test]
+    public function owner_cannot_edit_ticket_after_agent_took_it(): void
+    {
+        $ticket = Ticket::factory()->for($this->user)->create(['status' => 'in_progress']);
+
+        $this->get(route('tickets.edit', $ticket))->assertForbidden();
+        $this->put(route('tickets.update', $ticket), [
+            'title' => 'Pokušaj',
+            'description' => 'Pokušaj',
+            'priority' => 'low',
+            'category_id' => $ticket->category_id,
+            'location_id' => $ticket->location_id,
+        ])->assertForbidden();
+    }
+
+    #[Test]
+    public function edit_form_is_prefilled_with_ticket_data(): void
+    {
+        $ticket = Ticket::factory()->for($this->user)->create(['status' => 'open', 'title' => 'Ne radi projektor']);
+
+        $this->get(route('tickets.edit', $ticket))
+            ->assertOk()
+            ->assertSee('value="Ne radi projektor"', false)
+            ->assertSee(route('tickets.update', $ticket), false);
+    }
+
+    #[Test]
+    public function show_displays_edit_and_delete_buttons_by_role(): void
+    {
+        $ticket = Ticket::factory()->for($this->user)->create(['status' => 'open']);
+
+        // Vlasnik otvorenog tiketa: može da izmeni, ne može da obriše.
+        $this->get(route('tickets.show', $ticket))
+            ->assertSee(route('tickets.edit', $ticket), false)
+            ->assertDontSee('Obrisati tiket');
+
+        // Admin: oba dugmeta.
+        $this->actingAs(User::factory()->admin()->create())
+            ->get(route('tickets.show', $ticket))
+            ->assertSee(route('tickets.edit', $ticket), false)
+            ->assertSee('Obrisati tiket');
     }
 
     #[Test]

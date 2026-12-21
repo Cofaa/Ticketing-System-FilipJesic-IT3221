@@ -288,12 +288,13 @@ Proverava stil koda (Laravel Pint) bez menjanja fajlova. Bez `--test` Pint sam i
 **Feature testovi** su u `tests/Feature`. Šalju HTTP zahteve aplikaciji, sa praznom bazom za svaki test.
 - `Http/Controllers/TicketControllerTest`:
   - lista i kartice po ulozi, pretraga i filteri;
-  - kreiranje (i u ime korisnika), prilozi;
+  - kreiranje (i u ime korisnika), prilozi, izmena (forma ne prima status, prijavioca ni agenta);
   - preuzimanje, dodela, rešavanje, zatvaranje, vraćanje u obradu i u Nedodeljene;
   - prava pristupa.
 - `Http/Controllers/Api/TicketControllerTest`: REST API (401 bez tokena, login, logout, pravila pristupa, 201 i 204).
 - `CategoryControllerTest`, `LocationControllerTest`, `UserControllerTest`: šifarnici i korisnici (samo admin, validacija, zabrana brisanja zapisa koji imaju tikete).
 - `CommentControllerTest`: komentari.
+- `Database/DemoDataTest`: posle `migrate --seed` demo nalozi imaju tikete (i preko API-ja).
 - `HomeAndRegistrationTest`: početna strana i to da registracija ne postoji.
 - `Auth/*`, `ProfileTest`: prijava, lozinka, profil (Laravel Breeze).
 

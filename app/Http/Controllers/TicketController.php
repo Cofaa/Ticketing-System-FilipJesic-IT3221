@@ -325,6 +325,8 @@ class TicketController extends Controller
 
         return view('ticket.edit', [
             'ticket' => $ticket,
+            'categories' => Category::orderBy('name')->get(),
+            'locations' => Location::orderBy('name')->get(),
         ]);
     }
 
@@ -334,9 +336,9 @@ class TicketController extends Controller
 
         $ticket->update($request->validated());
 
-        $request->session()->flash('ticket.id', $ticket->id);
-
-        return redirect()->route('tickets.index');
+        return redirect()
+            ->route('tickets.show', $ticket)
+            ->with('success', 'Izmene su sačuvane.');
     }
 
     public function destroy(Request $request, Ticket $ticket): RedirectResponse

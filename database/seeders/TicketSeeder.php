@@ -39,15 +39,33 @@ class TicketSeeder extends Seeder
             ['Mrežna utičnica ne radi', 'Mrežni kabl uključen u utičnicu kod table nema konekciju.', 'Mreža', 'medium', 'closed'],
         ];
 
+        // Demo nalozi iz README-a uvek moraju imati tikete, da bi se posle prijave
+        // (i preko API-ja) odmah videlo nešto: demo korisnik je prijavilac prvog tiketa
+        // u svakom statusu, a demo agent rešava prva dva tiketa u obradi i prvi rešen.
+        $demoUser = User::where('email', 'user@helpdesk.test')->first();
+        $demoAgent = User::where('email', 'agent@helpdesk.test')->first();
+        $countByStatus = [];
+
         foreach ($tickets as [$title, $description, $category, $priority, $status]) {
+            $n = $countByStatus[$status] = ($countByStatus[$status] ?? 0) + 1;
+
+            $reporterId = ($demoUser && $n === 1) ? $demoUser->id : $users->random()->id;
+
+            $demoAgentGetsIt = $demoAgent
+                && (($status === 'in_progress' && $n <= 2) || ($status === 'resolved' && $n === 1));
+
             Ticket::create([
                 'title' => $title,
                 'description' => $description,
                 'priority' => $priority,
                 'status' => $status,
-                'user_id' => $users->random()->id,
+                'user_id' => $reporterId,
                 // Otvoren tiket još niko nije preuzeo.
-                'agent_id' => $status === 'open' ? null : $agents->random()->id,
+                'agent_id' => match (true) {
+                    $status === 'open' => null,
+                    $demoAgentGetsIt => $demoAgent->id,
+                    default => $agents->random()->id,
+                },
                 'category_id' => $categories[$category],
                 'location_id' => $locations->random()->id,
             ]);
